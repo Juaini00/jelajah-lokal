@@ -4,6 +4,38 @@ Indonesian editorial travel-guide application: Astro SSR for readers, React for 
 
 See `docs/architecture.md` for the system boundary and legacy-to-FastAPI mapping, `contracts/implementation.md` for the frozen API contract, `docs/operations.md` for runbooks, `docs/deployment.md` for hosting, and `docs/demo-script.md` for a guided walkthrough. `docs/implementation-status.md` and `docs/verification.md` are coordinator-owned evidence records — do not infer completeness from this README alone.
 
+Live: reader site [jelajah-lokal.vercel.app](https://jelajah-lokal.vercel.app/) · editor at `https://jelajah-lokal.fastapicloud.dev/admin/` (private, no public registration).
+
+## Connect an AI agent (MCP)
+
+The API exposes a Streamable HTTP MCP server at `/mcp/`. An agent can work on drafts, but it cannot publish: the server registers exactly five tools and nothing else.
+
+| Tool | What it does |
+|---|---|
+| `list_drafts` | List saved drafts |
+| `read_draft` | Read one draft |
+| `generate_metadata` | Ask Gemini for excerpt, SEO description and tags (counts against the daily quota) |
+| `apply_metadata` | Apply selected suggested fields to the draft — never to the live version |
+| `read_usage` | Read today's AI quota |
+
+There are no publish, unpublish, delete, SQL, file or environment tools. Publishing stays a human action in the editor. Every request, including `initialize`, needs the `X-MCP-API-Key` header (constant-time compared); without it the server answers `401`. The key maps to one fixed server-side principal, so callers cannot pick their own role.
+
+Point an MCP client at your own deployment, for example in Claude Code's `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "jelajah-lokal": {
+      "type": "http",
+      "url": "http://127.0.0.1:8000/mcp/",
+      "headers": { "X-MCP-API-Key": "${MCP_API_KEY}" }
+    }
+  }
+}
+```
+
+The live instance's key is not public; run your own backend (steps below) and set `MCP_API_KEY` in `.env`.
+
 ## Repository layout
 
 ```
