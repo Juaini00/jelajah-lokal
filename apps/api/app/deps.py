@@ -12,6 +12,10 @@ from app.errors import AppError
 from app.models import AdminSession, Principal
 from app.security import constant_time_eq, token_digest
 
+# `scope='function'`: commit before the response goes out. By default FastAPI ends a dependency with `yield` after
+# it, so a client could read the old data right after a write, and a failed commit would still look like a success.
+DbSession = Depends(get_db, scope='function')
+
 
 async def request_id(request: Request) -> str:
     rid = getattr(request.state, 'request_id', None)
@@ -29,7 +33,7 @@ async def require_content_token(request: Request, settings: Settings = Depends(g
     return True
 
 
-async def get_session_principal(request: Request, db: AsyncSession = Depends(get_db), settings: Settings = Depends(get_settings)) -> Principal:
+async def get_session_principal(request: Request, db: AsyncSession = DbSession, settings: Settings = Depends(get_settings)) -> Principal:
     raw = request.cookies.get(settings.admin_cookie_name)
     if not raw:
         raise AppError('AUTH_REQUIRED')

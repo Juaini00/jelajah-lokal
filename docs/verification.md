@@ -136,9 +136,9 @@ Not checked: real Gemini embeddings, so neither the quality nor the threshold of
 |---|---|
 | `ruff check` and `ruff format --check` | No findings. Before: 146 findings, 47 files unformatted |
 | `oxlint --deny-warnings`, whole repository | No findings. Before: 9 warnings, admin only |
-| Backend tests | 114 passed (85 before) |
+| Backend tests | 116 passed (85 before) |
 | Vitest, reader site and editor | 119 passed (45 before, reader site only) |
-| Playwright with axe, 1280px | 14 passed. The first runs found four faults, now fixed: saves refused after a title change on a just-published article, an unlabelled field, a link whose label did not match its text, and a skipped heading level |
+| Playwright with axe, 1280px | 14 passed. The first runs found four faults, now fixed: saves refused after a title change on a just-published article, an unlabelled field, a link whose label did not match its text, and a skipped heading level. A run in CI found a fifth: the API answered before its database commit, so the editor could load the old draft right after applying AI suggestions |
 | Bruno 4.4.0 | 90 requests, 151 tests, 126 assertions passed |
 | Known vulnerabilities in installed packages | JavaScript: 56 before, 3 moderate left (build time only). Python: 52 before, 1 left, in a Pillow function the app does not use, without a fixed release |
 | gitleaks on all history | Nothing. Two false alarms are listed in `.gitleaksignore` |
