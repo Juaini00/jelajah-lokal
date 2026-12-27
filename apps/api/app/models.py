@@ -33,6 +33,15 @@ class AdminSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class LoginThrottle(Base):
+    """Failed logins per username, address or known device. `key` is a keyed hash, so no address is stored."""
+
+    __tablename__ = 'login_throttles'
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    failures: Mapped[int] = mapped_column(Integer)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class CategoryRecord(Base):
     __tablename__ = 'categories'
     id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
@@ -68,6 +77,8 @@ class Article(Base):
     category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('categories.id', ondelete='RESTRICT'))
     author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('authors.id', ondelete='RESTRICT'))
     cover_media_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('media.id', ondelete='RESTRICT'))
+    # Set once, by the first publish, and kept through unpublishing. Snapshots only know when they were made themselves.
+    first_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('published_snapshots.id', use_alter=True, name='article_published_snapshot_fk', ondelete='RESTRICT'), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

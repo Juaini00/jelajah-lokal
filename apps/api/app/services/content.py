@@ -18,7 +18,6 @@ from app.schemas import (
     Category,
     CategoryInput,
     Cover,
-    ImageBlock,
     Media,
     PageMeta,
     PublicArticleCard,
@@ -204,7 +203,10 @@ async def publish(db: AsyncSession, principal: Principal, article_id: UUID, revi
     moment = now()
     data['updatedAt'] = moment.isoformat()
     data['readingTimeMinutes'] = _reading_time(data['body'])
-    old_snapshot_id = article.published_snapshot_id
+    old_snapshot = await get_snapshot(db, article)
+    if article.first_published_at is None:
+        # Published before the column existed (or by the previous release): the live snapshot has the oldest known date.
+        article.first_published_at = old_snapshot.published_at if old_snapshot else moment
     snapshot = PublishedSnapshot(
         article_id=article.id,
         revision=article.revision,
@@ -222,10 +224,8 @@ async def publish(db: AsyncSession, principal: Principal, article_id: UUID, revi
     media_ids = collect_media_ids(article.cover_media_id, data['body'])
     await sync_media_references(db, article_id=None, snapshot_id=snapshot.id, media_ids=media_ids)
     await db.flush()
-    if old_snapshot_id:
-        old = (await db.execute(select(PublishedSnapshot).where(PublishedSnapshot.id == old_snapshot_id))).scalar_one_or_none()
-        if old is not None:
-            await db.delete(old)
+    if old_snapshot is not None:
+        await db.delete(old_snapshot)
     return draft_dto(article, snapshot)
 
 
@@ -329,6 +329,10 @@ def _reading_time(body: list[dict]) -> int:
 _CARD_DATA = case((PublishedSnapshot.data.has_key('readingTimeMinutes'), PublishedSnapshot.data.op('-', return_type=JSONB)('body')), else_=PublishedSnapshot.data)
 
 
+# Public date and order: the first publication, so correcting a typo does not move an old article to the top.
+_FIRST_PUBLISHED = func.coalesce(Article.first_published_at, PublishedSnapshot.published_at)
+
+
 def _join_relations(stmt):
     return (
         stmt.join(PublishedSnapshot, Article.published_snapshot_id == PublishedSnapshot.id)
@@ -350,9 +354,9 @@ async def public_list_articles(db: AsyncSession, *, page: int, page_size: int, c
     count = select(func.count()).select_from(Article).join(PublishedSnapshot, Article.published_snapshot_id == PublishedSnapshot.id).where(*filters)
     total = (await db.execute(count)).scalar_one()
     stmt = (
-        _join_relations(select(Article.id, PublishedSnapshot.slug, PublishedSnapshot.published_at, _CARD_DATA, CategoryRecord, AuthorRecord, MediaRecord))
+        _join_relations(select(Article.id, PublishedSnapshot.slug, _FIRST_PUBLISHED, _CARD_DATA, CategoryRecord, AuthorRecord, MediaRecord))
         .where(*filters)
-        .order_by(PublishedSnapshot.published_at.desc(), Article.id.asc())
+        .order_by(_FIRST_PUBLISHED.desc(), Article.id.asc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
@@ -377,11 +381,11 @@ def _card(article_id: UUID, slug: str, published_at: datetime, data: dict, categ
 
 
 async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDetail:
-    stmt = _join_relations(select(Article.id, PublishedSnapshot, CategoryRecord, AuthorRecord, MediaRecord)).where(PublishedSnapshot.slug == slug)
+    stmt = _join_relations(select(Article.id, _FIRST_PUBLISHED, PublishedSnapshot, CategoryRecord, AuthorRecord, MediaRecord)).where(PublishedSnapshot.slug == slug)
     row = (await db.execute(stmt)).first()
     if row is None:
         raise AppError('ARTICLE_NOT_FOUND')
-    article_id, snapshot, category, author, cover_media = row
+    article_id, published_at, snapshot, category, author, cover_media = row
     data = snapshot.data
     media_ids = {UUID(str(b['mediaDocumentId'])) for b in data['body'] if b.get('type') == 'image'}
     media_map: dict[UUID, MediaRecord] = {}
@@ -395,7 +399,7 @@ async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDet
             body.append({**block, 'media': cover.model_dump()})
         else:
             body.append(block)
-    card = _card(article_id, snapshot.slug, snapshot.published_at, data, category, author, cover_media)
+    card = _card(article_id, snapshot.slug, published_at, data, category, author, cover_media)
     return PublicArticleDetail(
         **card.model_dump(),
         body=body,
