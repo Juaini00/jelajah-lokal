@@ -8,7 +8,7 @@
   --border-strong: #d3d0c8;
   --text: #1b1a17;
   --text-2: #4a4843;
-  --muted: #77746c;
+  --muted: #69665f;
   --accent: #0f7a63;
   --accent-hover: #0b6652;
   --accent-soft: #e4f3ee;
@@ -632,7 +632,7 @@ img.ProseMirror-separator {
 .suggestion details p { margin-top: 6px; color: var(--text-2); }
 
 /* ───────────── AI ───────────── */
-:root { --ai: #7c4dff; --ai-soft: #f1ebff; }
+:root { --ai: #6a3df0; --ai-soft: #f1ebff; }
 @media (prefers-color-scheme: dark) { :root { --ai: #b79bff; --ai-soft: #241c3a; } }
 .ai-icon { color: var(--ai); vertical-align: -2px; margin-right: 6px; }
 .ai-trigger svg { color: var(--ai); }

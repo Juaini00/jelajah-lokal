@@ -75,7 +75,7 @@ const t = lang === 'en'
     <a class="skip-link" href="#main">{t.skip}</a>
     <div class="wrap">
       <header class="header">
-        <a href="/" class="brand" aria-label={`Jelajah Lokal — ${t.home}`}>jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i></a>
+        <a href="/" class="brand">jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i><b class="visually-hidden"> — {t.home}</b></a>
         <nav class="nav" aria-label={t.main}>
           <a href="/panduan" hreflang={away} class:list={{ active: active === 'panduan' }} aria-current={active === 'panduan' ? (Astro.url.pathname === '/panduan' ? 'page' : 'true') : undefined}>{t.guides}</a>
           <a href="/tentang" hreflang={away} class:list={{ active: active === 'tentang' }} aria-current={active === 'tentang' ? 'page' : undefined}>{t.about}</a>

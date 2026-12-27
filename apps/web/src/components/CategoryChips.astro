@@ -9,6 +9,6 @@ const chips = [{ slug: '', name: 'Semua', href: '/panduan', count: total }, ...c
 ---
 <nav aria-label="Kategori panduan">
   <ul class="chips">
-    {chips.map(chip => <li><a class="chip" href={chip.href} aria-current={chip.slug === current ? 'page' : undefined}>{chip.name}{Number.isInteger(chip.count) && <span class="chip-count">{chip.count}<span class="visually-hidden"> panduan</span></span>}</a></li>)}
+    {chips.map(chip => <li><a class="chip" href={chip.href} aria-current={chip.slug === current ? 'page' : undefined}>{chip.name}{" "}{Number.isInteger(chip.count) && <span class="chip-count">{chip.count}<span class="visually-hidden"> panduan</span></span>}</a></li>)}
   </ul>
 </nav>

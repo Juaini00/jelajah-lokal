@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AlertCircle, ArrowRight, Loader2, RefreshCw, X } from 'lucide-react'
 import { describeError, type FieldIssue } from '../lib/api'
 import { codePoints, fieldId, labelFor } from '../lib/validation'
@@ -9,14 +9,24 @@ export function Field({ path, label, hint, error, counter, badge, children, clas
 }) {
   const length = counter ? codePoints(counter.value) : 0
   const tone = !counter ? '' : length > counter.max ? 'over' : counter.min && length > 0 && length < counter.min ? 'under' : length >= (counter.min ?? 0) && length > 0 ? 'ok' : ''
+  // The control is a child with its own props, so its error, hint and counter are linked to it here.
+  useEffect(() => {
+    const field = document.getElementById(fieldId(path))
+    const control = field?.matches('div') ? field.querySelector('[contenteditable]') : field
+    if (!control) return
+    const added = ['error', 'hint', 'counter'].map(part => `${fieldId(path)}-${part}`).filter(id => document.getElementById(id))
+    const own = (control.getAttribute('aria-describedby') ?? '').split(' ').filter(id => id && !id.startsWith(`${fieldId(path)}-`))
+    if (added.length || own.length) control.setAttribute('aria-describedby', [...added, ...own].join(' '))
+    else control.removeAttribute('aria-describedby')
+  })
   return <div className={`field ${error ? 'has-error' : ''} ${className}`}>
     <div className="field-label">
       <label htmlFor={fieldId(path)}>{label}</label>
       {badge}
-      {counter && <span className={`counter ${tone}`} aria-live="polite">{length}{counter.min ? ` / ${counter.min}–${counter.max}` : ` / ${counter.max}`}</span>}
+      {counter && <span className={`counter ${tone}`} id={`${fieldId(path)}-counter`}>{length}{counter.min ? ` / ${counter.min}–${counter.max}` : ` / ${counter.max}`}</span>}
     </div>
     {children}
-    {error ? <p className="field-error" id={`${fieldId(path)}-error`}><AlertCircle size={14} />{error}</p> : hint ? <p className="field-hint">{hint}</p> : null}
+    {error ? <p className="field-error" id={`${fieldId(path)}-error`}><AlertCircle size={14} />{error}</p> : hint ? <p className="field-hint" id={`${fieldId(path)}-hint`}>{hint}</p> : null}
   </div>
 }
 

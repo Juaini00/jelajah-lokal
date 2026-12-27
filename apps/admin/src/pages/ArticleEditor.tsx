@@ -263,6 +263,7 @@ function ArticleEditor({ server }: { server: Article }) {
     <div className="editor-topbar">
       <Link to="/articles" className="icon-button" aria-label="Kembali ke daftar artikel"><ArrowLeft size={18} /></Link>
       <div className="topbar-title">
+        <h1 className="sr-only">Edit artikel</h1>
         <span className="crumb">Artikel <ChevronRight size={14} /></span>
         <strong>{draft.title || 'Draft tanpa judul'}</strong>
       </div>
@@ -308,7 +309,7 @@ function ArticleEditor({ server }: { server: Article }) {
     <ErrorBanner error={isApiError(error, 'ARTICLE_CHANGED') ? null : error} onJump={focusField} onDismiss={() => setError(null)} />
 
     <div className="editor-grid">
-      <main className="editor-main">
+      <div className="editor-main">
         <div className={`field title-field ${errorFor('title') ? 'has-error' : ''}`}>
           <AutoTextarea id={fieldId('title')} className="title-input" value={draft.title} placeholder="Judul artikel" maxLength={LIMITS.title[1]} onChange={setTitle} aria-label="Judul artikel" aria-invalid={!!errorFor('title')} />
           <div className="title-meta">
@@ -377,7 +378,7 @@ function ArticleEditor({ server }: { server: Article }) {
             }}><Plus size={14} />Tambah sumber</button>
           </div>
         </section>
-      </main>
+      </div>
 
       <aside className="editor-side">
         <Readiness items={checklist} published={liveIsCurrent && !dirty} onAiFill={() => aiControls.current?.suggest()} />
@@ -470,7 +471,7 @@ function Readiness({ items, published, onAiFill }: { items: CheckItem[]; publish
       <h2 id="readiness-title">{published ? 'Sudah terbit' : ready ? 'Siap terbit' : 'Kesiapan terbit'}</h2>
       <span className="readiness-count">{done}/{items.length}</span>
     </header>
-    <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done}><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
+    <div className="progress" role="progressbar" aria-label="Syarat terbit yang sudah terpenuhi" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done}><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
     <ul className="checklist">
       {items.map(item => <li key={item.field} className={item.ok ? 'ok' : 'todo'}>
         <button type="button" onClick={() => focusField(item.field)}>

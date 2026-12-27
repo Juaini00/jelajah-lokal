@@ -41,11 +41,11 @@ h3 { font-size: 24px; font-weight: 700; letter-spacing: -.025em; }
 
 /* ---- header / footer ---- */
 .header { height: 96px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #DCDFD8; }
-.brand { font-size: 25px; font-weight: 800; letter-spacing: -1.2px; }
+.brand { position: relative; font-size: 25px; font-weight: 800; letter-spacing: -1.2px; }
 .brand span { color: #235940; }
 .brand-dot { display: inline-block; width: 9px; height: 9px; background: #235940; border-radius: 50%; margin-left: 5px; }
 .nav { display: flex; gap: 36px; align-items: center; font-size: 14px; font-weight: 600; }
-.nav a { padding: 10px 0; }
+.nav a { min-width: 24px; padding: 10px 0; }
 .brand, .nav a { white-space: nowrap; }
 .nav a.active, .nav a[aria-current="page"] { color: #235940; border-bottom: 2px solid #235940; }
 main:focus { outline: none; }
@@ -178,7 +178,7 @@ main:focus { outline: none; }
 .crumb .cur { color: #202A25; }
 .art-head { max-width: 960px; margin: 0 auto; padding: 24px 0 32px; }
 .art-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.art-head .category { display: block; }
+.art-head .category { display: flex; align-items: center; min-height: 28px; }
 .art-head a.category:hover { text-decoration: underline; text-underline-offset: 4px; }
 .art-head h1 { margin-bottom: 24px; }
 .dek { font-size: 20px; line-height: 1.55; color: #626C64; max-width: 660px; }
@@ -192,7 +192,7 @@ main:focus { outline: none; }
 .hero { max-width: 960px; margin: 0 auto; }
 .hero figcaption { display: flex; justify-content: space-between; gap: 32px; margin-top: 14px; font-size: 12px; line-height: 1.6; color: #626C64; }
 .hero figcaption .credit { white-space: nowrap; }
-.hero figcaption a { color: #235940; }
+.hero figcaption a { display: inline-block; padding: 4px 0; color: #235940; text-decoration: underline; text-underline-offset: 3px; }
 /* Body + rail share the 960px edges of hero and sources; the text column stays at a readable ~680px measure. */
 .read { max-width: 960px; margin: 0 auto; padding: 56px 0 0; display: grid; grid-template-columns: 220px minmax(0, 680px); justify-content: space-between; gap: 60px; align-items: start; }
 .article-text { font-size: 18px; line-height: 1.8; min-width: 0; }
@@ -200,7 +200,7 @@ main:focus { outline: none; }
 .article-text > :first-child { margin-top: 0; }
 .article-text h2 { margin: 56px 0 20px; scroll-margin-top: 24px; }
 .article-text h3 { margin: 40px 0 16px; scroll-margin-top: 24px; }
-.article-text .anchor { margin-left: 10px; font-family: Manrope, "Manrope Fallback", sans-serif; font-size: .55em; color: #B9C2BB; opacity: 0; transition: opacity .15s; vertical-align: middle; }
+.article-text .anchor { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; text-align: center; margin-left: 6px; font-family: Manrope, "Manrope Fallback", sans-serif; font-size: .55em; color: #626C64; opacity: 0; transition: opacity .15s; vertical-align: middle; }
 .article-text h2:hover .anchor, .article-text h3:hover .anchor, .article-text .anchor:focus-visible { opacity: 1; }
 .article-text .anchor:hover { color: #235940; }
 .article-text a:not(.anchor) { color: #235940; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
@@ -218,7 +218,7 @@ main:focus { outline: none; }
 .rail-facts dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
 .rail-facts dt { color: #626C64; }
 .rail-facts dd { color: #202A25; font-weight: 600; text-align: right; }
-.rail-facts dd a { color: #235940; text-decoration: underline; text-underline-offset: 3px; }
+.rail-facts dd a { display: inline-block; padding: 3px 0; color: #235940; text-decoration: underline; text-underline-offset: 3px; }
 .share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .share-btn { min-height: 36px; padding: 6px 14px; border: 1px solid #DCDFD8; border-radius: 4px; color: #235940; font-size: 12px; font-weight: 700; }
 .share-btn:hover { border-color: #235940; background: #F0F2EC; }
@@ -248,7 +248,7 @@ main:focus { outline: none; }
 .sources h3 { margin: 10px 0 20px; }
 .src-grid { display: grid; grid-template-columns: 150px 1fr; gap: 16px 24px; font-size: 14px; line-height: 1.65; }
 .src-k { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #626C64; }
-.src-v a { color: #235940; text-decoration: underline; text-underline-offset: 3px; }
+.src-v a { display: inline-block; min-height: 24px; color: #235940; text-decoration: underline; text-underline-offset: 3px; }
 .src-v .url { display: block; margin-top: 4px; font-size: 12.5px; color: #626C64; word-break: break-all; }
 .src-v ul { padding-left: 18px; }
 .caution { margin-top: 26px; padding: 16px 20px; background: #F0F2EC; border-left: 2px solid #235940; border-radius: 0 4px 4px 0; font-size: 14px; line-height: 1.7; color: #626C64; }
