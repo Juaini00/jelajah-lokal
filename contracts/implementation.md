@@ -1,6 +1,6 @@
 # P0 implementation contract
 
-The supplied PRD (docs/PRD.md) and IMPLEMENTATION_PROMPT.md are binding. Product copy is Indonesian; engineering documentation is English. Editorial features use the backend services, never a parallel authorization or database layer.
+The PRD (docs/PRD.md) is binding. Product copy is Indonesian; engineering documentation is English. Editorial features use the backend services, never a parallel authorization or database layer.
 
 ## Transport
 

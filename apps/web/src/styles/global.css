@@ -1,7 +1,5 @@
-/* Jelajah Lokal public frontend — tokens and layout extracted from the
-   approved Doop design frames (homepage v2 zliQkEJkt6, design system
-   6DMLtE908v, listing xP9-xjjjSU/En8lxk8JWC, article v39mQEt5xl/zNVe4H24pc,
-   about 3_EujjNSK0/9G-OuPRZj-). Fonts are self-hosted via @fontsource. */
+/* Jelajah Lokal public site: design tokens and layout. Fonts are self-hosted
+   via @fontsource. */
 
 * { margin: 0; box-sizing: border-box; }
 html { background: #FAFAF7; }

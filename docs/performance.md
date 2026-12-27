@@ -38,7 +38,18 @@ Same methods as the baseline below. `tests/test_public_queries.py` fails if any 
 
 - **Combined endpoints were not added.** A page needs at most 6 queries, and most of its API calls run in parallel.
 - **No index was added.** With 10 published articles there is nothing for one to improve.
-- **Not measured yet:** the first visit after idle with this phase live.
+
+### First visit after idle, live with Phase 1 (2026-12-27)
+
+Same method as the idle table in the baseline: no request from us for at least 15 minutes, then three `curl` requests in a row.
+
+| Time (UTC) | Page | Idle before | Status | 1st TTFB | 2nd TTFB | 3rd TTFB |
+|---|---|---|---|---|---|---|
+| 10:59 | `/` | about 18 min | 3 × 200 | 2.19 s (MISS) | 0.22 s (HIT) | 0.09 s (HIT) |
+| 11:24 | `/panduan` | about 18 min | 3 × 200 | 1.86 s (MISS) | 0.25 s (HIT) | 0.09 s (HIT) |
+| 11:40 | article | about 15 min | 3 × 200 | 1.85 s (MISS) | 0.25 s (HIT) | 0.09 s (HIT) |
+
+The cache does not remove the cold start: a page that nobody opened for six minutes is no longer in it, so the first visitor after a quiet period still waits about 2 s. It does make every following request fast.
 
 ## Baseline (Phase 0, 2026-12-27, commit `b83bd61`)
 
