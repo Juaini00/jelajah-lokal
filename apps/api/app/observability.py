@@ -51,7 +51,7 @@ def count_queries(engine: AsyncEngine) -> None:
 def _route(request: Request) -> str:
     """The route template, never the raw path: that can hold a slug, an ID or whatever a scanner sent."""
     path = request.url.path
-    for mount in ('/admin', '/mcp'):
+    for mount in ('/admin', '/mcp', '/mcp-public'):
         if path == mount or path.startswith(f'{mount}/'):
             return mount
     return getattr(request.scope.get('route'), 'path', None) or 'unmatched'

@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,6 +13,7 @@ from starlette.types import Scope
 from app.config import Settings, get_settings
 from app.db import engine
 from app.errors import register_errors
+from app.mcp_public import build_public_mcp
 from app.mcp_server import build_mcp_app, mcp
 from app.observability import add_request_log, configure_error_tracking, configure_logging, count_queries
 from app.routers import admin_auth, admin_content, admin_editorial, public
@@ -66,13 +67,15 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging()
     configure_error_tracking(settings)
+    public_mcp = build_public_mcp(settings) if settings.mcp_public_enabled else None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        if settings.mcp_enabled:
-            async with mcp.session_manager.run():
-                yield
-        else:
+        async with AsyncExitStack() as stack:
+            if settings.mcp_enabled:
+                await stack.enter_async_context(mcp.session_manager.run())
+            if public_mcp:
+                await stack.enter_async_context(public_mcp[0].session_manager.run())
             yield
 
     app = FastAPI(title='Jelajah Lokal API', docs_url='/api/docs' if settings.environment != 'production' else None, lifespan=lifespan)
@@ -108,6 +111,9 @@ def create_app() -> FastAPI:
 
     if settings.mcp_enabled:
         app.mount('/mcp', build_mcp_app())
+
+    if public_mcp:
+        app.mount('/mcp-public', public_mcp[1])
 
     @app.get('/healthz')
     async def healthz():
