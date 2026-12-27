@@ -16,17 +16,20 @@ Updated 2026-12-27. The site has been live since 2026-10-07: reader site on Verc
 
 ## Merged, waiting for the next API deploy
 
-The API on FastAPI Cloud is deployed by hand. Run migration 0002 first ([deployment.md](deployment.md#redeploy)).
+The API on FastAPI Cloud is deployed by hand. Run migrations 0002 and 0003 first ([deployment.md](deployment.md#redeploy)).
 
 - At most 3 SQL queries per public endpoint.
 - Stable first publication date.
 - Login limits, exact Referer check, and security headers on the editor.
 - AI calls that no longer block other requests, with one deadline shorter than the lease.
+- Reader search with words, the search index and the reader MCP (migration 0003). Search by meaning and the reader MCP are off by default.
 - JSON request logs, AI usage numbers, optional error tracking, and the cleanup command.
 
 ## Known gaps
 
 - Live runs with real Gemini, real uploads and real error tracking have not been repeated since the December changes; tests use doubles.
+- Search by meaning has not run with the real Gemini service: its threshold is a placeholder and there are no quality numbers ([evals/search](../evals/search/README.md)).
+- The editorial MCP server ignores `MCP_ALLOWED_HOSTS`: with a valid key it answers 421 on any host other than localhost. Reproduced locally on 2026-12-27; the live server was not tried with its key.
 - The Neon region is unconfirmed ([deployment.md](deployment.md)).
 - The contract says the AI token count includes the instructions and schema; the code counts the article text only.
 - `apply` compares revisions but does not lock the request and draft rows, as the contract asks.

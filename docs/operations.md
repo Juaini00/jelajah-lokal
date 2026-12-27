@@ -88,6 +88,12 @@ psql "$OLD_DIRECT_URL" -c "SET default_transaction_read_only = off" -c "ALTER DA
 
 Keep the old project, still frozen, for at least 7 stable days. Then take one last backup before deleting it.
 
+## Search index
+
+`uv run --directory apps/api python -m scripts.index_search` prints how many articles are `pending`, `ready` or `failed`, after adding missing sections and retrying missing vectors. Run it once after the first deploy with search, after switching search by meaning on, after changing `SEARCH_EMBEDDING_MODEL`, and when the log shows `search.index.failed`. Exit code 1 means some vectors are still missing; search keeps working with words.
+
+`search.embedding.skipped` with `DAILY_LIMIT` means `SEARCH_DAILY_LIMIT` was reached and the rest of the day (UTC) uses words only.
+
 ## Migration rollback
 
 Alembic migrations are reversible only to the extent each revision implements `downgrade()`. Before rolling back:
@@ -103,7 +109,7 @@ If a migration is not safely reversible (e.g. a destructive column drop), the co
 Not rehearsed yet; both paths rebuild from a known commit.
 
 - **Reader site (Vercel):** choose Instant Rollback on the production deployment ([Vercel docs](https://vercel.com/docs/instant-rollback)); the Hobby plan offers only the previous one, and later pushes stay offline until you promote a deployment again. Or revert the commit on `main`, which redeploys.
-- **API and editor (FastAPI Cloud):** check out the last good commit, build the admin, and deploy again as in "Redeploy" in `docs/deployment.md`. Leave the database at the newer migration unless that migration says otherwise; 0002 is compatible with the previous release.
+- **API and editor (FastAPI Cloud):** check out the last good commit, build the admin, and deploy again as in "Redeploy" in `docs/deployment.md`. Leave the database at the newer migration unless that migration says otherwise; 0002 and 0003 are compatible with the previous release.
 
 ## Logging
 
@@ -143,6 +149,8 @@ Nothing schedules it today. It has only been run against local PostgreSQL.
 | Switch | Effect | How |
 | --- | --- | --- |
 | `AI_ENABLED=false` | Disables Gemini-backed editorial generation/apply; manual draft/publish CMS workflow remains fully usable | Set in `.env` (or provider secret store) and restart the API process |
+| `SEARCH_SEMANTIC_ENABLED=false` | Search uses words only; no query or article text goes to Gemini | Set in the provider secret store and restart the API process |
+| `MCP_PUBLIC_ENABLED=false` | Removes the reader MCP at `/mcp-public` | Same |
 | `MCP_ENABLED=false` | Disables the `/mcp` Streamable HTTP endpoint entirely | Set in `.env` (or provider secret store) and restart the API process |
 | Rotate `MCP_API_KEY` | Immediately revokes all existing MCP client access (one shared key = one shared principal) | Generate a new value, update the secret store, restart the API process, redistribute the new key only to authorized holders |
 | Rotate `ADMIN_SESSION_SECRET` | Forgets known login devices and resets the login limits. It does **not** end sessions: those are random tokens stored in `admin_sessions` | Generate a new value, update the secret store, restart the API process |
