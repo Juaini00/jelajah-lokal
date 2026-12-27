@@ -99,9 +99,15 @@ This also explains "cannot publish" and "every error replaces all input" as the 
 |---|---|
 | Production, 20 visits in a row to `/`, `/panduan` and an article | All 200, p75 time to first byte 0.07–0.08 s ([performance.md](performance.md)) |
 | Lighthouse mobile on the same pages | [performance.md](performance.md) |
-| Backend tests | 56 passed |
-| Reader site tests | 22 passed |
-| Bruno, with the CI test doubles | 86 requests, 145 tests, 120 assertions passed |
+| Backend tests | 58 passed |
+| Reader site tests | 35 passed |
+| Bruno, with the CI test doubles | 88 requests, 148 tests, 123 assertions passed |
+| axe-core 4 (WCAG 2.0 to 2.2 A and AA, plus best practices), ten reader pages at 360 and 1280px | No violations. Before: the site name's label did not match its text |
+| The same on the editor: sign-in, lists, article, dialog (light), light and dark | No violations. Before: contrast, unnamed progress bar, two main landmarks |
+| Reader pages at 320, 360, 390, 640 (1280 at 200% zoom) and 768px; editor at 320, 390 and 640px | No horizontal scroll |
+| Keyboard: skip link, chips, table of contents, page change, toolbar, dialog | Focus lands on the new page; Escape closes the dialog and returns focus |
+| Reader site against the API release before the tag pages | Everything works without counts and tag links; tag pages are 404 |
+| Reader site with the API switched off | 503 on every page, feed and sitemap |
 | Content-Security-Policy, browser crawl of the site and the editor | No violations |
 | How-it-works page at 320, 360 and 1280px, with and without JavaScript | No horizontal scroll; the demo completes all three steps, and shows its text without JavaScript |
 

@@ -2,6 +2,21 @@
 
 Measured numbers only. Each table states when, from where and how it was taken, so later phases can repeat it.
 
+## Phase 4, local (2026-12-27)
+
+Lighthouse mobile on a local production build with 15 articles and real photos from Cloudinary, 2 runs per page with the same result unless a range is shown. SEO is left out: a local address is always `noindex`, and that was the only failed SEO check.
+
+| Page | Performance | Accessibility | Best Practices | LCP | CLS | Transfer |
+|---|---|---|---|---|---|---|
+| `/` | 98–99 | 100 | 100 | 2.3 s | 0.022 | 373 kB |
+| `/panduan` | 98–99 | 100 | 100 | 2.2–2.3 s | 0.000 | 380 kB |
+| article | 99 | 100 | 100 | 2.1 s | 0.000 | 195 kB |
+| `/kategori/kuliner` | 99 | 100 | 100 | 1.9–2.0 s | 0.000 | 172 kB |
+
+- Two fonts are preloaded, and local fallback fonts are scaled to the size of the web fonts. Together they removed the layout shift that cost the home page points in the baseline (up to 0.220).
+- A page loads the six or seven font files it uses, about 14 kB each for Manrope.
+- On an emulated Pixel 7 the photos arrive 867–940 px wide for 961–966 device pixels, 32–88 kB each. The first photo loads first; the others are lazy.
+
 ## Phase 1, live site (2026-12-27, commit `09886e8`)
 
 The reader site had been deployed; the API still ran the previous release, so its query changes are not in these numbers. Same test point and `curl` method as the baseline, 20 requests per page in a row, 10:30 UTC.

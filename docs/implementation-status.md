@@ -22,10 +22,12 @@ The API on FastAPI Cloud is deployed by hand. Run migration 0002 first ([deploym
 - Stable first publication date.
 - Login limits, exact Referer check, and security headers on the editor.
 - AI calls that no longer block other requests, with one deadline shorter than the lease.
+- Article counts on the category chips, and tag pages. The reader site leaves both out until the API has them.
 - JSON request logs, AI usage numbers, optional error tracking, and the cleanup command.
 
 ## Known gaps
 
+- Accessibility was checked with axe and the keyboard, not with a real screen reader.
 - Live runs with real Gemini, real uploads and real error tracking have not been repeated since the December changes; tests use doubles.
 - The Neon region is unconfirmed ([deployment.md](deployment.md)).
 - The contract says the AI token count includes the instructions and schema; the code counts the article text only.

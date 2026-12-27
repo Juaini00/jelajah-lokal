@@ -19,7 +19,7 @@ const { listing: { articles, meta, page, categories }, path, category } = Astro.
   <section class="article-list" aria-labelledby="list-title">
     <h2 class="visually-hidden" id="list-title">Daftar panduan</h2>
     <p class="results-meta"><strong>{meta.total} panduan</strong>{meta.pageCount > 1 && ` · halaman ${page} dari ${meta.pageCount}`}</p>
-    <div class="grid">{articles.map(item => <ArticleCard article={item} />)}</div>
+    <div class="grid">{articles.map((item, index) => <ArticleCard article={item} eager={index === 0} />)}</div>
     {meta.pageCount > 1 && <nav class="pagination" aria-label="Navigasi halaman panduan">
       {page > 1 ? <a class="button secondary" rel="prev" href={pagedUrl(path, page - 1)}><span aria-hidden="true">←</span> Sebelumnya</a> : <span></span>}
       <span class="page-count">Halaman {page} dari {meta.pageCount}</span>
