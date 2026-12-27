@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Guides */
+        get: operations["search_guides_api_public_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/login": {
         parameters: {
             query?: never;
@@ -1209,6 +1226,12 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /** PublicSearch */
+        PublicSearch: {
+            /** Data */
+            data: components["schemas"]["SearchHit"][];
+            meta: components["schemas"]["SearchMeta"];
+        };
         /** PublicSitemapList */
         PublicSitemapList: {
             /** Data */
@@ -1275,6 +1298,34 @@ export interface components {
         RevisionInput: {
             /** Revision */
             revision: number;
+        };
+        /** SearchHit */
+        SearchHit: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            category: components["schemas"]["PublicName"];
+            section: components["schemas"]["SearchSection"] | null;
+            /** Snippet */
+            snippet: string;
+        };
+        /** SearchMeta */
+        SearchMeta: {
+            /** Query */
+            query: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "hybrid" | "text";
+        };
+        /** SearchSection */
+        SearchSection: {
+            /** Heading */
+            heading: string;
+            /** Anchor */
+            anchor: string;
         };
         /** SessionDTO */
         SessionDTO: {
@@ -1495,6 +1546,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicSitemapList"];
+                };
+            };
+        };
+    };
+    search_guides_api_public_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: {
+                "x-visitor-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
