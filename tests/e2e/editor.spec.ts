@@ -38,7 +38,8 @@ async function deleteDraft(page: Page) {
 test('a wrong password is refused', async ({ page }) => {
   await page.goto('/admin/')
   await expectAccessible(page)
-  await page.getByLabel('Nama pengguna').fill(account.username)
+  // Another name on each run: repeated failures would lock the test account for 15 minutes.
+  await page.getByLabel('Nama pengguna').fill(`salah-${Date.now()}`)
   await page.getByLabel('Kata sandi', { exact: true }).fill('salah')
   await page.getByRole('button', { name: 'Masuk' }).click()
   await expect(page.getByRole('alert')).toHaveText('Nama pengguna atau kata sandi salah.')
