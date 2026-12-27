@@ -94,7 +94,7 @@ def fake_upload(_content: bytes, *, folder: str, **_options) -> dict:
 
 def build_test_app() -> FastAPI:
     cloudinary.uploader.upload = fake_upload
-    app = create_app()
+    app = create_app(gemini=lambda _settings: FakeGeminiClient())
     app.dependency_overrides[get_gemini_client] = lambda: FakeGeminiClient()
     # Full text only unless a test provides an embedder: a fake vector must never look like a real search result.
     app.dependency_overrides[get_embedder] = lambda: None

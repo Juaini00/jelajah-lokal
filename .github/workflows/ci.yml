@@ -125,10 +125,6 @@ jobs:
       # any real provider because the client itself is swapped. Quota/lease/cache
       # logic runs unmodified against the real isolated Postgres service above, so
       # daily-limit and concurrent-lease scenarios are genuinely deterministic.
-      # Caveat: the MCP server's generate_metadata tool always
-      # uses the real Gemini client regardless of which app module is served here —
-      # do not route MCP generate_metadata acceptance checks through this harness
-      # expecting deterministic output.
       AI_ENABLED: "true"
       GEMINI_MODEL: ci-test-dummy-model
       GEMINI_API_KEY: ci-test-dummy-key-never-sent-to-provider

@@ -291,8 +291,6 @@ async def test_public_mcp_is_off_unless_switched_on(http):
 
 
 async def test_public_mcp_reads_published_guides_only(engine, db, settings, library, monkeypatch):
-    from app import mcp_server
-
     monkeypatch.setattr(settings, 'mcp_enabled', False)
     monkeypatch.setattr(settings, 'mcp_public_enabled', True)
     await library.publish('danau-hening', 'Pagi di tepi danau', [*LAKE, _text('panjang ' * 1000)])
@@ -313,7 +311,6 @@ async def test_public_mcp_reads_published_guides_only(engine, db, settings, libr
         assert (await _rpc(client, 'tools/list', Host='evil.example')).status_code == 421
         codes = [(await _rpc(client, 'tools/list')).status_code for _ in range(30)]
         assert codes[0] == 200 and codes[-1] == 429
-    assert len(await mcp_server.mcp.list_tools()) == 5
 
 
 def test_search_text_errors_are_not_content(settings):

@@ -1,7 +1,7 @@
 import asyncio
 import json
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
 import httpx
@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from app.errors import AppError
-from app.models import EditorialRequest, GlobalLease, ValidatedCache
+from app.models import DailyQuota, EditorialRequest, GlobalLease, ValidatedCache
 from app.schemas import ArticleCreate, GenerateInput
 from app.services import content, editorial, gemini
 from app.testing import FakeGeminiClient
@@ -252,3 +252,22 @@ async def test_real_client_returns_usage(ai_enabled):
     result = await client.generate_metadata('teks')
     assert result.data['excerpt'] == 'a'
     assert (result.input_tokens, result.output_tokens) == (30, 12)
+
+
+async def test_the_quota_starts_again_on_the_next_utc_day(db, draft, settings, monkeypatch):
+    owner, article = draft
+    monkeypatch.setattr(settings, 'ai_daily_limit', 1)
+    monkeypatch.setattr(editorial, 'today_utc', lambda: date(2026, 12, 31))
+    await editorial.generate(db, settings, FakeGeminiClient(), owner, _payload(article))
+    with pytest.raises(AppError, match='DAILY_QUOTA_EXCEEDED'):
+        # A review is not in the cache, so it needs quota.
+        await editorial.review(db, settings, FakeGeminiClient(), owner, _payload(article))
+    usage = await editorial.usage(db, settings)
+    assert (usage.used, usage.remaining, usage.resetsAt) == (1, 0, datetime(2027, 1, 1, tzinfo=UTC))
+    await db.commit()
+
+    monkeypatch.setattr(editorial, 'today_utc', lambda: date(2027, 1, 1))
+    assert (await editorial.usage(db, settings)).remaining == 1
+    assert (await editorial.review(db, settings, FakeGeminiClient(), owner, _payload(article))).quota.used == 1
+    days = (await db.execute(select(DailyQuota.day, DailyQuota.used).order_by(DailyQuota.day))).all()
+    assert [tuple(row) for row in days] == [(date(2026, 12, 31), 1), (date(2027, 1, 1), 1)]

@@ -75,8 +75,8 @@ There is no mock flag in the application. Tests swap the Gemini client instead:
   Cloudinary uploads (`app/testing.py`). CI uses it, so quota, lease and idempotency behave the same on every run.
 - Against `app.main:app` with real keys, the `06-editorial` requests accept `200` or `503 AI_NOT_CONFIGURED` and check
   only the shape of the answer, never its text.
-- The MCP tool `generate_metadata` always uses the real Gemini client, also in the harness. The `07-mcp` folder
-  therefore stops at `initialize` and `tools/list`.
+- The editorial MCP server gets the same fake client. Its tools, from reading a draft to applying metadata, are tested in
+  `apps/api/tests/test_mcp.py`; the `07-mcp` folder covers the key, `initialize` and `tools/list`.
 
 ## Good to know
 
@@ -87,7 +87,7 @@ There is no mock flag in the application. Tests swap the Gemini client instead:
 ## What this collection does not cover
 
 - `/readyz` returning 503 with the database down.
-- The daily quota limit (20 calls) and concurrent AI requests. `apps/api/tests/test_ai_limits.py` covers concurrency.
+- The daily quota limit (20 calls) and concurrent AI requests. `apps/api/tests/test_ai_limits.py` covers both.
 - The quota reset at midnight UTC.
 - Rendering of unsafe content in a browser. The collection only checks that no script reaches the public response.
 - MCP tool calls beyond discovery.

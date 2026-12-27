@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -14,9 +15,10 @@ from app.config import Settings, get_settings
 from app.db import engine
 from app.errors import register_errors
 from app.mcp_public import build_public_mcp
-from app.mcp_server import build_mcp_app, mcp
+from app.mcp_server import build_mcp
 from app.observability import add_request_log, configure_error_tracking, configure_logging, count_queries
 from app.routers import admin_auth, admin_content, admin_editorial, public
+from app.services.gemini import GeminiClient, get_gemini_client
 
 # Built by `pnpm --filter admin build` (vite outDir); lives inside apps/api so `fastapi deploy` uploads it.
 ADMIN_DIST = Path(__file__).resolve().parents[1] / 'admin_dist'
@@ -65,17 +67,18 @@ class AdminStatic(StaticFiles):
         return response
 
 
-def create_app() -> FastAPI:
+def create_app(gemini: Callable[[Settings], GeminiClient] = get_gemini_client) -> FastAPI:
     settings = get_settings()
     configure_logging()
     configure_error_tracking(settings)
+    editorial_mcp = build_mcp(settings, gemini) if settings.mcp_enabled else None
     public_mcp = build_public_mcp(settings) if settings.mcp_public_enabled else None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         async with AsyncExitStack() as stack:
-            if settings.mcp_enabled:
-                await stack.enter_async_context(mcp.session_manager.run())
+            if editorial_mcp:
+                await stack.enter_async_context(editorial_mcp[0].session_manager.run())
             if public_mcp:
                 await stack.enter_async_context(public_mcp[0].session_manager.run())
             yield
@@ -111,8 +114,8 @@ def create_app() -> FastAPI:
     app.include_router(admin_content.router)
     app.include_router(admin_editorial.router)
 
-    if settings.mcp_enabled:
-        app.mount('/mcp', build_mcp_app())
+    if editorial_mcp:
+        app.mount('/mcp', editorial_mcp[1])
 
     if public_mcp:
         app.mount('/mcp-public', public_mcp[1])
@@ -126,7 +129,7 @@ def create_app() -> FastAPI:
         try:
             async with engine.connect() as conn:
                 await conn.execute(text('SELECT 1'))
-        except Exception:
+        except Exception:  # noqa: BLE001 - any failure means not ready
             return JSONResponse({'status': 'error'}, status_code=503)
         return {'status': 'ok'}
 
