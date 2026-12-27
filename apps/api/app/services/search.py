@@ -25,9 +25,10 @@ QUOTA_PROVIDER = 'gemini-search'
 VISITOR_LIMIT = 10
 WINDOW = timedelta(minutes=1)
 
+# Below both thresholds a section is not shown at all: an empty result is better than a forced one.
 # Chosen on the "dev" half of evals/search/queries.json and measured on the other half; see evals/search/README.md.
-# Below both, a section is not shown at all: an empty result is better than a forced one.
 MIN_TEXT_SCORE = 0.35
+# Not chosen yet: no real vectors were available. Keep SEARCH_SEMANTIC_ENABLED off until evaluate_search has been run with --embed.
 MIN_SIMILARITY = 0.6
 
 # Words that say nothing about the subject. PostgreSQL has an Indonesian stemmer but no Indonesian stop word list.
