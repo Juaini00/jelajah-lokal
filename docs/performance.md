@@ -22,13 +22,16 @@ Method: `curl`, a new connection per request, 10 sequential requests per page, 0
 
 ### First request after idle
 
-| Time (UTC) | Page | Idle before | Status | TTFB |
-|---|---|---|---|---|
-| 06:58:03 | `/` | unknown (no earlier request from us) | 200 | 2.07 s |
+Method: no request from us for at least 15 minutes, then three `curl` requests in a row to one page.
 
-The controlled probes (at least 15 minutes without a request from us) are added below as they complete. Other visitors can still keep the services warm, so a fast result does not prove that a cold start is fast.
+| Time (UTC) | Page | Idle before | Status | 1st TTFB | 2nd TTFB | 3rd TTFB |
+|---|---|---|---|---|---|---|
+| 06:58 | `/` | unknown (our first request) | 200 | 2.07 s | – | – |
+| 07:17 | `/` | about 17 min | 3 × 200 | 1.67 s | 0.34 s | 0.19 s |
+| 07:35 | `/panduan` | about 18 min | 3 × 200 | 1.69 s | 0.35 s | 0.20 s |
+| 07:53 | article | about 18 min | 3 × 200 | 1.80 s | 0.36 s | 0.21 s |
 
-<!-- idle-probes -->
+The first request after idle costs about 1.5 s more than a warm one, every time. That matches a cold start. FastAPI Cloud scales to zero by default, Neon suspends after 5 minutes on the free plan, and the Vercel function can also start cold; these probes do not separate the three. No probe returned 503, so the 503 seen on 2026-12-25 was not reproduced. All first requests stayed well below the 5 s API timeout.
 
 ### Lighthouse mobile
 
