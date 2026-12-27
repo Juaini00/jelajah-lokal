@@ -1,0 +1,31 @@
+---
+/** A category or a tag: the same page, reached from different links. */
+import SiteLayout from '../layouts/SiteLayout.astro';
+import ErrorState from './ErrorState.astro';
+import GuideListing from './GuideListing.astro';
+import type { Listing } from '../lib/server/listing';
+import { breadcrumbData } from '../lib/server/seo';
+import { pagedUrl } from '../lib/urls';
+interface Props { listing: Listing; path: string; kind: 'Kategori' | 'Topik'; }
+const { listing, path, kind } = Astro.props;
+const { status, subject, page } = listing;
+const name = subject?.name ?? '';
+const intro = subject && 'description' in subject && subject.description ? subject.description : `Panduan Jelajah Lokal dengan topik ${name}.`;
+const url = pagedUrl(path, page);
+---
+{status === 200 ? (
+  <SiteLayout title={`${name}${page > 1 ? `, halaman ${page}` : ''} — Panduan Jelajah Lokal`} description={intro} path={url} structuredData={{ '@context': 'https://schema.org', ...breadcrumbData([['Beranda', '/'], ['Panduan', '/panduan'], [name, path]]) }}>
+    <nav class="crumb crumb-wide" aria-label="Telusur">
+      <a href="/">Beranda</a><span class="sep" aria-hidden="true">→</span>
+      <a href="/panduan">Panduan</a><span class="sep" aria-hidden="true">→</span>
+      <span class="cur" aria-current="page">{name}</span>
+    </nav>
+    <section class="guide-intro">
+      <div class="intro-top"><span class="eyebrow">{kind}</span></div>
+      <div class="guide-line"><h1 class:list={{ 'topic-name': kind === 'Topik' }}>{name}</h1><p>{intro}</p></div>
+    </section>
+    <GuideListing listing={listing} path={path} category={kind === 'Kategori' ? subject?.slug : undefined} />
+  </SiteLayout>
+) : (
+  <SiteLayout title="Panduan — Jelajah Lokal" description="Panduan perjalanan lokal Jelajah Lokal." path={path} noindex><ErrorState status={status} /></SiteLayout>
+)}

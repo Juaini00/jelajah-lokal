@@ -1,0 +1,29 @@
+---
+import ArticleCard from './ArticleCard.astro';
+import CategoryChips from './CategoryChips.astro';
+import type { Listing } from '../lib/server/listing';
+import { pagedUrl } from '../lib/urls';
+interface Props { listing: Listing; path: string; category?: string; }
+const { listing: { articles, meta, page, categories }, path, category } = Astro.props;
+---
+<section class="filter-bar" aria-label="Saring panduan">
+  <CategoryChips categories={categories} current={path === '/panduan' ? '' : category} />
+</section>
+{articles.length === 0 ? (
+  <section class="page-empty">
+    <span class="eyebrow">Belum ada panduan terbit</span>
+    <h2>Tidak ada panduan untuk ditampilkan.</h2>
+    <p>Panduan akan tampil di sini setelah editor menerbitkannya.</p>
+  </section>
+) : (
+  <section class="article-list" aria-labelledby="list-title">
+    <h2 class="visually-hidden" id="list-title">Daftar panduan</h2>
+    <p class="results-meta"><strong>{meta.total} panduan</strong>{meta.pageCount > 1 && ` · halaman ${page} dari ${meta.pageCount}`}</p>
+    <div class="grid">{articles.map(item => <ArticleCard article={item} />)}</div>
+    {meta.pageCount > 1 && <nav class="pagination" aria-label="Navigasi halaman panduan">
+      {page > 1 ? <a class="button secondary" rel="prev" href={pagedUrl(path, page - 1)}><span aria-hidden="true">←</span> Sebelumnya</a> : <span></span>}
+      <span class="page-count">Halaman {page} dari {meta.pageCount}</span>
+      {page < meta.pageCount ? <a class="button secondary" rel="next" href={pagedUrl(path, page + 1)}>Berikutnya <span aria-hidden="true">→</span></a> : <span></span>}
+    </nav>}
+  </section>
+)}
