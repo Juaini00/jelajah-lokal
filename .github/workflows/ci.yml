@@ -17,7 +17,7 @@ env:
 
 jobs:
   frontend:
-    name: Frontend typecheck + build (web, admin)
+    name: Frontend typecheck, test and build (web, admin)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +36,9 @@ jobs:
 
       - name: Typecheck (astro check + tsc -b)
         run: pnpm check
+
+      - name: Test (web)
+        run: pnpm test:web
 
       - name: Build (astro build + vite build)
         run: pnpm build
@@ -62,6 +65,7 @@ jobs:
       TEST_DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/jelajah_test
       DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/jelajah_test
       ENVIRONMENT: test
+      API_CONTENT_TOKEN: ci-test-content-token-not-for-production
       AI_ENABLED: "false"
       MCP_ENABLED: "true"
       MCP_API_KEY: ci-test-mcp-key-not-for-production-use
@@ -136,7 +140,7 @@ jobs:
       ADMIN_ALLOWED_ORIGINS: '["http://127.0.0.1:8000"]'
       CORS_ALLOWED_ORIGINS: "[]"
       MEDIA_ALLOWED_HOSTS: '["res.cloudinary.com"]'
-      API_CONTENT_TOKEN: ci-test-content-token
+      API_CONTENT_TOKEN: ci-test-content-token-not-for-production
       API_PUBLIC_URL: http://127.0.0.1:8000
       # CI-only bootstrapped principals consumed by tests/bruno/environments/ci.bru.
       # Not production defaults; scripts.bootstrap never seeds any account, and the

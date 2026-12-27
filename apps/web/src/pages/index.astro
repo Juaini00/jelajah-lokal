@@ -3,18 +3,20 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 import ArticleCard from '../components/ArticleCard.astro';
 import ContentImage from '../components/ContentImage.astro';
 import ErrorState from '../components/ErrorState.astro';
-import { articles, categories } from '../lib/server/api';
+import { contentApi } from '../lib/server/api';
 import type { PublicArticleCard, Category } from '../lib/server/contracts';
 import { guideUrl } from '../lib/urls';
 let featured: PublicArticleCard | undefined;
 let latest: PublicArticleCard[] = [];
 let categoryList: Category[] = [];
 let failed = false;
+const { articles, categories } = contentApi();
 try {
   const [featuredResponse, latestResponse, categoryResponse] = await Promise.all([articles({ featured: true, pageSize: 1 }), articles({ pageSize: 7 }), categories()]);
   featured = featuredResponse.data[0] || latestResponse.data[0];
   latest = latestResponse.data.filter(item => item.documentId !== featured?.documentId).slice(0, 6);
   categoryList = categoryResponse.data;
+  Astro.locals.cacheable = true;
 } catch { failed = true; Astro.response.status = 503; }
 ---
 <SiteLayout title="Jelajah Lokal — Catatan perjalanan, rasa, dan budaya" description="Panduan lokal berbahasa Indonesia untuk perjalanan yang lebih dekat. Temukan cerita tentang tempat, rasa, dan budaya dengan pendekatan editorial yang terbuka." path="/" image={featured?.cover.url} imageAlt={featured?.cover.alt} noindex={failed}>

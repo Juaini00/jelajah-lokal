@@ -10,7 +10,8 @@ export default defineConfig({
   output: 'server',
   adapter: onVercel ? vercel() : node({ mode: 'standalone' }),
   trailingSlash: 'never',
-  // Fetch the next page on hover/focus so ClientRouter swaps feel instant (pages are SSR, no-store).
+  // Fetch the next page on hover/focus so ClientRouter swaps feel instant. The pages' short browser cache
+  // (src/lib/server/cache.ts) lets the click reuse the prefetched response.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   server: { host: '127.0.0.1', port: 4321 },
 });

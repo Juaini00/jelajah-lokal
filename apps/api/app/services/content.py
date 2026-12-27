@@ -2,8 +2,9 @@ import math
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import Integer, select
+from sqlalchemy import Integer, case, func, select
 from sqlalchemy import delete as sa_delete
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError
@@ -202,6 +203,7 @@ async def publish(db: AsyncSession, principal: Principal, article_id: UUID, revi
     data = dict(article.draft)
     moment = now()
     data['updatedAt'] = moment.isoformat()
+    data['readingTimeMinutes'] = _reading_time(data['body'])
     old_snapshot_id = article.published_snapshot_id
     snapshot = PublishedSnapshot(
         article_id=article.id,
@@ -322,60 +324,69 @@ def _reading_time(body: list[dict]) -> int:
     return max(1, math.ceil(words / 200))
 
 
+# Everything a card needs except the body. Snapshots published before the reading time was stored keep the body so
+# it can still be computed; they stop needing it the next time they are published.
+_CARD_DATA = case((PublishedSnapshot.data.has_key('readingTimeMinutes'), PublishedSnapshot.data.op('-', return_type=JSONB)('body')), else_=PublishedSnapshot.data)
+
+
+def _join_relations(stmt):
+    return (
+        stmt.join(PublishedSnapshot, Article.published_snapshot_id == PublishedSnapshot.id)
+        .join(CategoryRecord, PublishedSnapshot.category_id == CategoryRecord.id)
+        .join(AuthorRecord, PublishedSnapshot.author_id == AuthorRecord.id)
+        .join(MediaRecord, PublishedSnapshot.cover_media_id == MediaRecord.id)
+    )
+
+
 async def public_list_articles(db: AsyncSession, *, page: int, page_size: int, category_slug: str | None, featured: bool | None) -> PublicArticleList:
-    base = select(Article, PublishedSnapshot).join(PublishedSnapshot, Article.published_snapshot_id == PublishedSnapshot.id)
+    filters = []
     if category_slug:
-        category = (await db.execute(select(CategoryRecord).where(CategoryRecord.slug == category_slug))).scalar_one_or_none()
-        if category is None:
+        category_id = (await db.execute(select(CategoryRecord.id).where(CategoryRecord.slug == category_slug))).scalar_one_or_none()
+        if category_id is None:
             raise AppError('CATEGORY_NOT_FOUND')
-        base = base.where(PublishedSnapshot.category_id == category.id)
+        filters.append(PublishedSnapshot.category_id == category_id)
     if featured is not None:
-        base = base.where(PublishedSnapshot.data['featured'].astext == ('true' if featured else 'false'))
-    total = len((await db.execute(base)).all())
-    stmt = base.order_by(PublishedSnapshot.published_at.desc(), Article.id.asc()).offset((page - 1) * page_size).limit(page_size)
-    rows = (await db.execute(stmt)).all()
-    cards = []
-    for article, snapshot in rows:
-        category = await db.get(CategoryRecord, snapshot.category_id)
-        author = await db.get(AuthorRecord, snapshot.author_id)
-        media = await db.get(MediaRecord, snapshot.cover_media_id)
-        cards.append(_card(article, snapshot, category, author, media))
+        filters.append(PublishedSnapshot.data['featured'].astext == ('true' if featured else 'false'))
+    count = select(func.count()).select_from(Article).join(PublishedSnapshot, Article.published_snapshot_id == PublishedSnapshot.id).where(*filters)
+    total = (await db.execute(count)).scalar_one()
+    stmt = (
+        _join_relations(select(Article.id, PublishedSnapshot.slug, PublishedSnapshot.published_at, _CARD_DATA, CategoryRecord, AuthorRecord, MediaRecord))
+        .where(*filters)
+        .order_by(PublishedSnapshot.published_at.desc(), Article.id.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    cards = [_card(*row) for row in (await db.execute(stmt)).all()]
     page_count = max(1, math.ceil(total / page_size))
     return PublicArticleList(data=cards, meta=PageMeta(page=page, pageSize=page_size, pageCount=page_count, total=total))
 
 
-def _card(article: Article, snapshot: PublishedSnapshot, category: CategoryRecord, author: AuthorRecord, media: MediaRecord) -> PublicArticleCard:
-    data = snapshot.data
+def _card(article_id: UUID, slug: str, published_at: datetime, data: dict, category: CategoryRecord, author: AuthorRecord, media: MediaRecord) -> PublicArticleCard:
     return PublicArticleCard(
-        documentId=article.id,
-        slug=snapshot.slug,
+        documentId=article_id,
+        slug=slug,
         title=data['title'],
         excerpt=data['excerpt'],
         category=PublicName(name=category.data['name'], slug=category.slug),
         author=PublicName(name=author.data['name'], slug=author.slug),
         cover=Cover(url=media.data['url'], alt=data['coverAlt'], width=media.data['width'], height=media.data['height']),
-        publishedAt=snapshot.published_at,
-        readingTimeMinutes=_reading_time(data['body']),
+        publishedAt=published_at,
+        readingTimeMinutes=data.get('readingTimeMinutes') or _reading_time(data['body']),
         featured=bool(data['featured']),
     )
 
 
 async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDetail:
-    stmt = select(Article, PublishedSnapshot).join(PublishedSnapshot, Article.published_snapshot_id == PublishedSnapshot.id).where(PublishedSnapshot.slug == slug)
+    stmt = _join_relations(select(Article.id, PublishedSnapshot, CategoryRecord, AuthorRecord, MediaRecord)).where(PublishedSnapshot.slug == slug)
     row = (await db.execute(stmt)).first()
     if row is None:
         raise AppError('ARTICLE_NOT_FOUND')
-    article, snapshot = row
-    category = await db.get(CategoryRecord, snapshot.category_id)
-    author = await db.get(AuthorRecord, snapshot.author_id)
-    media = await db.get(MediaRecord, snapshot.cover_media_id)
+    article_id, snapshot, category, author, cover_media = row
     data = snapshot.data
     media_ids = {UUID(str(b['mediaDocumentId'])) for b in data['body'] if b.get('type') == 'image'}
     media_map: dict[UUID, MediaRecord] = {}
-    for mid in media_ids:
-        m = await db.get(MediaRecord, mid)
-        if m is not None:
-            media_map[mid] = m
+    if media_ids:
+        media_map = {m.id: m for m in (await db.execute(select(MediaRecord).where(MediaRecord.id.in_(media_ids)))).scalars()}
     body = []
     for block in data['body']:
         if block.get('type') == 'image':
@@ -384,7 +395,7 @@ async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDet
             body.append({**block, 'media': cover.model_dump()})
         else:
             body.append(block)
-    card = _card(article, snapshot, category, author, media)
+    card = _card(article_id, snapshot.slug, snapshot.published_at, data, category, author, cover_media)
     return PublicArticleDetail(
         **card.model_dump(),
         body=body,
@@ -401,12 +412,14 @@ async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDet
 
 
 async def public_categories(db: AsyncSession) -> PublicCategoryList:
-    stmt = select(CategoryRecord).join(Article, Article.category_id == CategoryRecord.id).where(Article.published_snapshot_id.is_not(None)).distinct()
+    # Follow the published snapshot, not the draft: moving a draft to another category must not change the public list.
+    used = select(PublishedSnapshot.category_id).join(Article, Article.published_snapshot_id == PublishedSnapshot.id)
+    stmt = select(CategoryRecord).where(CategoryRecord.id.in_(used)).order_by(CategoryRecord.data['order'].astext.cast(Integer), CategoryRecord.slug)
     rows = (await db.execute(stmt)).scalars().all()
     return PublicCategoryList(data=[PublicCategory(name=r.data['name'], slug=r.slug, description=r.data['description']) for r in rows])
 
 
 async def public_sitemap(db: AsyncSession) -> PublicSitemapList:
-    stmt = select(PublishedSnapshot).join(Article, Article.published_snapshot_id == PublishedSnapshot.id)
-    rows = (await db.execute(stmt)).scalars().all()
-    return PublicSitemapList(data=[SitemapEntry(slug=r.slug, updatedAt=r.data['updatedAt']) for r in rows])
+    stmt = select(PublishedSnapshot.slug, PublishedSnapshot.data['updatedAt'].astext).join(Article, Article.published_snapshot_id == PublishedSnapshot.id)
+    rows = (await db.execute(stmt)).all()
+    return PublicSitemapList(data=[SitemapEntry(slug=slug, updatedAt=updated_at) for slug, updated_at in rows])

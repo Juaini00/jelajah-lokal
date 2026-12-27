@@ -2,6 +2,24 @@
 
 Measured numbers only. Each table states when, from where and how it was taken, so later phases can repeat it.
 
+## Phase 1 (2026-12-27, local; not deployed yet)
+
+| Measure | Before | After |
+|---|---|---|
+| Queries, `articles?pageSize=9` | 16 | 2 |
+| Queries, `articles?pageSize=7` | 13 | 2 |
+| Queries, `articles?category=…&pageSize=4` | 8 | 3 |
+| Queries, `articles/{slug}` | 4, plus one per body image | 1, or 2 with any number of body images |
+| Queries per page: `/`, `/panduan`, article | 19, 17, 23 | 5, 3, 6 |
+| Page fetches for hover then click | 2 | 1 |
+| Requests to the API before giving up on a temporary failure | 1 | 2, within 8 s per page |
+
+Same methods as the baseline below. `tests/test_public_queries.py` fails if any public endpoint needs more than 3 queries.
+
+- **Combined endpoints were not added.** A page needs at most 6 queries, and most of its API calls run in parallel.
+- **No index was added.** With 10 published articles there is nothing for one to improve.
+- **Not measured yet:** response times from the CDN cache, 20 visits in a row, and visits after idle. They need this phase on the live site.
+
 ## Baseline (Phase 0, 2026-12-27, commit `b83bd61`)
 
 ### Test point
