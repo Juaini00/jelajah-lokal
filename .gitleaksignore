@@ -1,0 +1,3 @@
+# Not secrets: an empty example setting and a sentence about tokens.
+7488f2a2ab6aafd7468dbf484e049cd995247eb4:.env.example:generic-api-key:47
+7488f2a2ab6aafd7468dbf484e049cd995247eb4:docs/IMPLEMENTATION_PROMPT.md:generic-api-key:540
