@@ -4,7 +4,7 @@ import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import func, or_, select, update
@@ -158,7 +158,7 @@ async def _embed_snapshot(snapshot_id: UUID, embedder: Embedder, model: str) -> 
 
 async def _set_state(snapshot_id: UUID, *, status: str, model: str | None, error_code: str | None) -> None:
     async with Session() as db, db.begin():
-        values = {'status': status, 'model': model, 'error_code': error_code, 'attempts': SearchIndexState.attempts + 1, 'updated_at': datetime.now(timezone.utc)}
+        values = {'status': status, 'model': model, 'error_code': error_code, 'attempts': SearchIndexState.attempts + 1, 'updated_at': datetime.now(UTC)}
         await db.execute(update(SearchIndexState).where(SearchIndexState.snapshot_id == snapshot_id).values(**values))
 
 

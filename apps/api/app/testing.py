@@ -32,23 +32,29 @@ class FakeGeminiClient:
         return max(1, len(text.split()))
 
     async def generate_metadata(self, text: str) -> Generation:
-        return self._generation(text, {
-            'excerpt': FIXTURE_EXCERPT,
-            'metaDescription': FIXTURE_META_DESCRIPTION,
-            'suggestedTags': list(FIXTURE_TAGS),
-        })
+        return self._generation(
+            text,
+            {
+                'excerpt': FIXTURE_EXCERPT,
+                'metaDescription': FIXTURE_META_DESCRIPTION,
+                'suggestedTags': list(FIXTURE_TAGS),
+            },
+        )
 
     async def generate_review(self, text: str) -> Generation:
         # One claim quoted from the article and one invented sentence, so grounding is exercised.
         quote = ' '.join(text.split()[:6])
-        return self._generation(text, {
-            'summary': 'Artikel cukup lengkap; periksa klaim yang ditandai sebelum terbit.',
-            'claims': [
-                {'quote': quote, 'kind': 'lainnya', 'note': 'Pastikan pernyataan ini masih akurat.'},
-                {'quote': 'Tiket masuk Rp50.000 per orang.', 'kind': 'harga', 'note': 'Kalimat ini tidak ada di artikel.'},
-            ],
-            'gaps': [{'topic': 'Akses', 'suggestion': 'Tambahkan cara menuju lokasi.'}],
-        })
+        return self._generation(
+            text,
+            {
+                'summary': 'Artikel cukup lengkap; periksa klaim yang ditandai sebelum terbit.',
+                'claims': [
+                    {'quote': quote, 'kind': 'lainnya', 'note': 'Pastikan pernyataan ini masih akurat.'},
+                    {'quote': 'Tiket masuk Rp50.000 per orang.', 'kind': 'harga', 'note': 'Kalimat ini tidak ada di artikel.'},
+                ],
+                'gaps': [{'topic': 'Akses', 'suggestion': 'Tambahkan cara menuju lokasi.'}],
+            },
+        )
 
     @staticmethod
     def _generation(text: str, data: dict) -> Generation:

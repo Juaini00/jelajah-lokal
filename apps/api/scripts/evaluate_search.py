@@ -72,9 +72,7 @@ async def load_corpus(db: AsyncSession) -> None:
         article = Article(owner_id=owner.id, slug=item['slug'], draft={})
         db.add(article)
         await db.flush()
-        snapshot = PublishedSnapshot(
-            article_id=article.id, revision=1, slug=item['slug'], category_id=categories[item['category']].id, author_id=author.id, cover_media_id=cover.id, data=item
-        )
+        snapshot = PublishedSnapshot(article_id=article.id, revision=1, slug=item['slug'], category_id=categories[item['category']].id, author_id=author.id, cover_media_id=cover.id, data=item)
         db.add(snapshot)
         await db.flush()
         article.published_snapshot_id = snapshot.id
@@ -101,9 +99,7 @@ def measure(questions: list[dict], results: dict[str, list[str]]) -> dict:
         'unanswerable': len(unanswerable),
         'foundByKind': kinds,
         'failures': [
-            {'query': q['query'], 'kind': q['kind'], 'shown': results[q['id']]}
-            for q in questions
-            if (results[q['id']] if not q['expected'] else not (ranks[q['id']] and ranks[q['id']] <= 3))
+            {'query': q['query'], 'kind': q['kind'], 'shown': results[q['id']]} for q in questions if (results[q['id']] if not q['expected'] else not (ranks[q['id']] and ranks[q['id']] <= 3))
         ],
     }
 
@@ -136,8 +132,12 @@ async def evaluate(args: argparse.Namespace) -> dict:
                 for q in questions:
                     if q['split'] == split:
                         hits = await search.rank(
-                            db, search.normalize(q['query']), None if mode == 'text' else vectors[q['id']], store.model,
-                            min_text=NEVER if mode == 'vector' else min_text, min_similarity=min_similarity,
+                            db,
+                            search.normalize(q['query']),
+                            None if mode == 'text' else vectors[q['id']],
+                            store.model,
+                            min_text=NEVER if mode == 'vector' else min_text,
+                            min_similarity=min_similarity,
                         )
                         results[q['id']] = [hit.slug for hit in hits]
                 return measure([q for q in questions if q['split'] == split], results)
@@ -145,7 +145,7 @@ async def evaluate(args: argparse.Namespace) -> dict:
             modes = ['text', 'vector', 'combined'] if complete else ['text']
             if args.choose:
                 for mode in modes:
-                    for value in ([x / 100 for x in range(20, 85, 5)] if mode == 'text' else [x / 100 for x in range(40, 90, 2)]):
+                    for value in [x / 100 for x in range(20, 85, 5)] if mode == 'text' else [x / 100 for x in range(40, 90, 2)]:
                         row = await run(mode, 'dev', value if mode == 'text' else search.MIN_TEXT_SCORE, value if mode != 'text' else NEVER)
                         print(mode, value, row['recallAt3'], row['mrr'], row['falseAnswerRate'])
             report = {

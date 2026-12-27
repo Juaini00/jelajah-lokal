@@ -35,17 +35,19 @@ API_POLICY = "default-src 'none'; frame-ancestors 'none'"
 def admin_policy(settings: Settings) -> str:
     # blob: is the preview of a photo that has not been uploaded yet; data: is the select arrow in the stylesheet.
     images = ' '.join(f'https://{host}' for host in settings.media_allowed_hosts)
-    return '; '.join((
-        "default-src 'none'",
-        "script-src 'self'",
-        "style-src 'self'",
-        "font-src 'self'",
-        "connect-src 'self'",
-        f"img-src 'self' blob: data: {images}",
-        "form-action 'self'",
-        "base-uri 'none'",
-        "frame-ancestors 'none'",
-    ))
+    return '; '.join(
+        (
+            "default-src 'none'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "font-src 'self'",
+            "connect-src 'self'",
+            f"img-src 'self' blob: data: {images}",
+            "form-action 'self'",
+            "base-uri 'none'",
+            "frame-ancestors 'none'",
+        )
+    )
 
 
 class AdminStatic(StaticFiles):

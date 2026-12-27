@@ -12,7 +12,7 @@ class DTO(BaseModel):
 
 
 def safe_text(value: str) -> str:
-    if re.search(r'<\s*/?\s*[a-z!]|\bon\w+\s*=|javascript\s*:', value, re.I):
+    if re.search(r'<\s*/?\s*[a-z!]|\bon\w+\s*=|javascript\s*:', value, re.IGNORECASE):
         raise ValueError('HTML and executable content are not permitted')
     if any(ord(c) < 32 and c not in '\n\t\r' for c in value):
         raise ValueError('Control characters are not permitted')
@@ -383,7 +383,11 @@ class ApplyInput(DTO):
 
     @model_validator(mode='after')
     def selected_values(self):
-        if len(set(self.selectedFields)) != len(self.selectedFields) or set(self.values.model_fields_set) != set(self.selectedFields) or any(getattr(self.values, f) is None for f in self.selectedFields):
+        if (
+            len(set(self.selectedFields)) != len(self.selectedFields)
+            or set(self.values.model_fields_set) != set(self.selectedFields)
+            or any(getattr(self.values, f) is None for f in self.selectedFields)
+        ):
             raise ValueError('Provide exactly the unique selected metadata fields')
         return self
 

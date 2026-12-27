@@ -1,7 +1,7 @@
 import asyncio
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import httpx
@@ -90,7 +90,7 @@ async def test_lease_outlives_the_whole_provider_budget(db, draft, settings):
                 leases.append((await other.execute(select(GlobalLease.expires_at))).scalar_one())
             return await super().generate_metadata(text)
 
-    started = datetime.now(timezone.utc)
+    started = datetime.now(UTC)
     await editorial.generate(db, settings, Peek(), owner, _payload(article))
     assert leases[0] - started > timedelta(milliseconds=settings.ai_timeout_ms + gemini.COUNT_TIMEOUT_MS)
 
@@ -135,7 +135,7 @@ async def test_a_late_worker_cannot_store_its_result(db, draft, settings):
                 lease = (await other.execute(select(GlobalLease))).scalar_one()
                 lease.fence += 1
                 lease.owner_request_id = uuid4()
-                lease.expires_at = datetime.now(timezone.utc) + timedelta(seconds=60)
+                lease.expires_at = datetime.now(UTC) + timedelta(seconds=60)
             return await super().generate_metadata(text)
 
     payload = _payload(article)
@@ -219,16 +219,19 @@ def _raise(exc_type):
     return handler
 
 
-@pytest.mark.parametrize('handler,expected', [
-    (_raise(httpx.ReadTimeout), gemini.GeminiTimeout),
-    (_raise(httpx.ConnectTimeout), gemini.GeminiTimeout),
-    (_error(504, 'deadline'), gemini.GeminiTimeout),
-    (_error(429, 'quota'), gemini.GeminiRateLimited),
-    # The message contains "rate" (generateContent) but this is a configuration problem, not a limit.
-    (_error(404, 'model is not supported for generateContent'), gemini.GeminiProviderError),
-    (_error(503, 'overloaded'), gemini.GeminiProviderError),
-    (_raise(httpx.ConnectError), gemini.GeminiProviderError),
-])
+@pytest.mark.parametrize(
+    'handler,expected',
+    [
+        (_raise(httpx.ReadTimeout), gemini.GeminiTimeout),
+        (_raise(httpx.ConnectTimeout), gemini.GeminiTimeout),
+        (_error(504, 'deadline'), gemini.GeminiTimeout),
+        (_error(429, 'quota'), gemini.GeminiRateLimited),
+        # The message contains "rate" (generateContent) but this is a configuration problem, not a limit.
+        (_error(404, 'model is not supported for generateContent'), gemini.GeminiProviderError),
+        (_error(503, 'overloaded'), gemini.GeminiProviderError),
+        (_raise(httpx.ConnectError), gemini.GeminiProviderError),
+    ],
+)
 async def test_provider_errors_are_mapped_by_type_and_status(ai_enabled, handler, expected):
     client = _real_client(ai_enabled, handler)
     for call in (client.count_tokens, client.generate_metadata):

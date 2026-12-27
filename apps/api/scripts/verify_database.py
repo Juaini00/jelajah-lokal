@@ -14,11 +14,12 @@ import asyncio
 import os
 import sys
 
-from app.db import database_connection
-from app.models import Base
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
+
+from app.db import database_connection
+from app.models import Base
 
 TABLES = [*sorted(Base.metadata.tables), 'alembic_version']
 

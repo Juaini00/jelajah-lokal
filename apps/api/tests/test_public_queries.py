@@ -23,10 +23,24 @@ async def _publish(db, owner, *, slug: str, category, author, words: int = 160, 
     await db.flush()
     body = [{'type': 'paragraph', 'children': [{'type': 'text', 'text': ' '.join(['pantai'] * words)}]}]
     body += [{'type': 'image', 'mediaDocumentId': str(m.id), 'alt': 'Gambar'} for m in inline]
-    draft = await content.create_draft(db, owner, ArticleCreate.model_validate({
-        'title': f'Judul panduan {slug}', 'slug': slug, 'excerpt': 'r' * 60, 'metaDescription': 'm' * 80, 'body': body, 'featured': featured,
-        'categoryDocumentId': str(category.id), 'authorDocumentId': str(author.id), 'coverMediaDocumentId': str(cover.id), 'coverAlt': 'Sampul',
-    }))
+    draft = await content.create_draft(
+        db,
+        owner,
+        ArticleCreate.model_validate(
+            {
+                'title': f'Judul panduan {slug}',
+                'slug': slug,
+                'excerpt': 'r' * 60,
+                'metaDescription': 'm' * 80,
+                'body': body,
+                'featured': featured,
+                'categoryDocumentId': str(category.id),
+                'authorDocumentId': str(author.id),
+                'coverMediaDocumentId': str(cover.id),
+                'coverAlt': 'Sampul',
+            }
+        ),
+    )
     return await content.publish(db, owner, draft.documentId, draft.revision)
 
 
@@ -39,8 +53,7 @@ async def published(db, admin_principal_factory):
     db.add_all([owner, first, second, *authors])
     await db.flush()
     drafts = [
-        await _publish(db, owner, slug=f'panduan-{i}', category=first if i % 2 else second, author=authors[i % 2], words=160 + i * 60, featured=i == 0, images=2 if i == 0 else 0)
-        for i in range(5)
+        await _publish(db, owner, slug=f'panduan-{i}', category=first if i % 2 else second, author=authors[i % 2], words=160 + i * 60, featured=i == 0, images=2 if i == 0 else 0) for i in range(5)
     ]
     await db.commit()
     db.expunge_all()

@@ -3,7 +3,7 @@ import logging
 import os
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from app.models import EMBEDDING_DIMENSIONS, AdminSession, Article, EditorialRequest, GlobalLease, LoginThrottle, RequestThrottle, SearchQueryCache, ValidatedCache
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 OLD = NOW - timedelta(days=200)
 
 
@@ -30,8 +30,20 @@ async def test_cleanup_removes_only_finished_and_expired_rows(db, engine, admin_
     await db.flush()
 
     def request(status, created, expires=None):
-        return EditorialRequest(id=uuid4(), principal_id=owner.id, article_id=article.id, idempotency_key=uuid4(), input_hash='h', revision_fingerprint='f', model='m',
-                                prompt_version='p', schema_version='1', status=status, created_at=created, expires_at=expires)
+        return EditorialRequest(
+            id=uuid4(),
+            principal_id=owner.id,
+            article_id=article.id,
+            idempotency_key=uuid4(),
+            input_hash='h',
+            revision_fingerprint='f',
+            model='m',
+            prompt_version='p',
+            schema_version='1',
+            status=status,
+            created_at=created,
+            expires_at=expires,
+        )
 
     running = request('running', OLD, NOW + timedelta(seconds=30))
     crashed = request('running', OLD, OLD)
@@ -159,7 +171,7 @@ async def test_migrations_up_backfill_and_down(settings):
                 "INSERT INTO authors (id, slug, data) VALUES (gen_random_uuid(), 'a', '{}')",
                 "INSERT INTO media (id, public_id, asset_id, data, created_at) VALUES (gen_random_uuid(), 'p', 'a', '{}', now())",
                 "INSERT INTO articles (id, owner_id, revision, slug, draft, created_at, updated_at) SELECT gen_random_uuid(), id, 1, s, '{}', now(), now() FROM principals, (VALUES ('terbit'), ('draf')) v(s)",
-                "INSERT INTO published_snapshots (id, article_id, revision, slug, category_id, author_id, cover_media_id, data, published_at) "
+                'INSERT INTO published_snapshots (id, article_id, revision, slug, category_id, author_id, cover_media_id, data, published_at) '
                 "SELECT gen_random_uuid(), a.id, 1, a.slug, c.id, w.id, m.id, '{}', '2026-10-07T00:00:00Z' FROM articles a, categories c, authors w, media m WHERE a.slug = 'terbit'",
             ):
                 await conn.execute(text(statement))
@@ -168,7 +180,7 @@ async def test_migrations_up_backfill_and_down(settings):
         async with target.connect() as conn:
             dates = dict((await conn.execute(text('SELECT slug, first_published_at FROM articles'))).all())
         await target.dispose()
-        assert dates == {'terbit': datetime(2026, 10, 7, tzinfo=timezone.utc), 'draf': None}
+        assert dates == {'terbit': datetime(2026, 10, 7, tzinfo=UTC), 'draf': None}
         _alembic(plain, 'check')
         _alembic(plain, 'downgrade', 'base')
         _alembic(plain, 'upgrade', 'head')

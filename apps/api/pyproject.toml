@@ -28,3 +28,13 @@ dev = [
 
 [tool.fastapi]
 entrypoint = "app.main:app"
+
+[tool.ruff]
+line-length = 200
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI reads these from the parameter default.
+extend-immutable-calls = ["fastapi.Cookie", "fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Header", "fastapi.Path", "fastapi.Query"]

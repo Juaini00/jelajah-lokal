@@ -39,6 +39,5 @@ async def get_db():
 
 @asynccontextmanager
 async def transaction():
-    async with Session() as session:
-        async with session.begin():
-            yield session
+    async with Session() as session, session.begin():
+        yield session

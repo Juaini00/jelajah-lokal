@@ -87,15 +87,31 @@ async def test_unpublished_article_can_be_deleted(db, admin_principal_factory):
     owner = admin_principal_factory(username='admin-unpub')
     category = CategoryRecord(slug='uji-kategori', data={'name': 'Uji', 'description': '', 'order': 0})
     author = AuthorRecord(slug='uji-penulis', data={'name': 'Penulis Uji', 'bio': ''})
-    media = MediaRecord(public_id='uji/sampul', asset_id='uji-asset', data={'url': 'https://res.cloudinary.com/x/image/upload/uji.jpg', 'width': 10, 'height': 10, 'format': 'jpg', 'credit': '', 'sourceUrl': '', 'license': ''})
+    media = MediaRecord(
+        public_id='uji/sampul',
+        asset_id='uji-asset',
+        data={'url': 'https://res.cloudinary.com/x/image/upload/uji.jpg', 'width': 10, 'height': 10, 'format': 'jpg', 'credit': '', 'sourceUrl': '', 'license': ''},
+    )
     db.add_all([owner, category, author, media])
     await db.flush()
     words = ' '.join(['pantai'] * 160)
-    draft = await content.create_draft(db, owner, ArticleCreate.model_validate({
-        'title': 'Judul yang cukup panjang', 'slug': 'judul-uji', 'excerpt': 'r' * 60, 'metaDescription': 'm' * 80,
-        'body': [{'type': 'paragraph', 'children': [{'type': 'text', 'text': words}]}],
-        'categoryDocumentId': str(category.id), 'authorDocumentId': str(author.id), 'coverMediaDocumentId': str(media.id), 'coverAlt': 'Sampul',
-    }))
+    draft = await content.create_draft(
+        db,
+        owner,
+        ArticleCreate.model_validate(
+            {
+                'title': 'Judul yang cukup panjang',
+                'slug': 'judul-uji',
+                'excerpt': 'r' * 60,
+                'metaDescription': 'm' * 80,
+                'body': [{'type': 'paragraph', 'children': [{'type': 'text', 'text': words}]}],
+                'categoryDocumentId': str(category.id),
+                'authorDocumentId': str(author.id),
+                'coverMediaDocumentId': str(media.id),
+                'coverAlt': 'Sampul',
+            }
+        ),
+    )
     live = await content.publish(db, owner, draft.documentId, draft.revision)
     await content.unpublish(db, owner, draft.documentId, live.revision)
 

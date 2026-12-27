@@ -4,7 +4,7 @@ import json
 import logging
 import time
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
 from sqlalchemy import event
@@ -25,7 +25,7 @@ _queries: ContextVar[QueryCounter | None] = ContextVar('queries', default=None)
 
 
 def log_event(level: str, name: str, **fields) -> None:
-    line = {'timestamp': datetime.now(timezone.utc).isoformat(), 'level': level, 'component': 'api', 'event': name, **fields}
+    line = {'timestamp': datetime.now(UTC).isoformat(), 'level': level, 'component': 'api', 'event': name, **fields}
     logger.log(logging.getLevelNamesMapping()[level.upper()], json.dumps(line, ensure_ascii=False))
 
 

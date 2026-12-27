@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 import hmac
 import ipaddress
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Request
 from sqlalchemy import case, delete, func, select
@@ -65,7 +65,7 @@ def _known_device(settings: Settings, username: str, cookie: str | None) -> str 
 
 async def _count_attempt(keys: list[str]) -> None:
     """Count this attempt before checking the password, so parallel attempts cannot all slip under the limit."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expired = LoginThrottle.window_started_at <= now - WINDOW
     retry_after = 0
     async with Session() as db, db.begin():
@@ -113,7 +113,7 @@ async def login(db: AsyncSession, settings: Settings, request: Request, payload:
         token_hash=token_digest(token),
         principal_id=principal.id,
         csrf_token=csrf_token,
-        expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.admin_session_ttl_seconds),
+        expires_at=datetime.now(UTC) + timedelta(seconds=settings.admin_session_ttl_seconds),
     )
     db.add(session)
     await db.flush()

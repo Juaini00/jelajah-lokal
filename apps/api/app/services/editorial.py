@@ -3,7 +3,7 @@ import hashlib
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -15,7 +15,21 @@ from app.config import Settings
 from app.db import Session
 from app.errors import AppError
 from app.models import Article, DailyQuota, EditorialRequest, GlobalLease, Principal, ValidatedCache
-from app.schemas import ApplyInput, ApplyResponse, EditorialReview, GeneratedMetadata, GenerateInput, GenerateResponse, QuotaDTO, ReviewResponse, UsagePeriod, UsageResponse, UsageStats, body_text, meaningful_words
+from app.schemas import (
+    ApplyInput,
+    ApplyResponse,
+    EditorialReview,
+    GeneratedMetadata,
+    GenerateInput,
+    GenerateResponse,
+    QuotaDTO,
+    ReviewResponse,
+    UsagePeriod,
+    UsageResponse,
+    UsageStats,
+    body_text,
+    meaningful_words,
+)
 from app.services.content import load_owned_article
 from app.services.gemini import (
     COUNT_TIMEOUT_MS,
@@ -38,16 +52,16 @@ STATS_DAYS = (7, 30)
 
 
 def today_utc() -> date:
-    return datetime.now(timezone.utc).date()
+    return datetime.now(UTC).date()
 
 
 def resets_at() -> datetime:
     today = today_utc()
-    return datetime(today.year, today.month, today.day, tzinfo=timezone.utc) + timedelta(days=1)
+    return datetime(today.year, today.month, today.day, tzinfo=UTC) + timedelta(days=1)
 
 
 def revision_fingerprint(article: Article) -> str:
-    return hashlib.sha256(f'{article.id}:{article.revision}'.encode('utf-8')).hexdigest()
+    return hashlib.sha256(f'{article.id}:{article.revision}'.encode()).hexdigest()
 
 
 def input_hash(text: str, model: str, prompt_version: str, schema_version: str) -> str:
@@ -63,10 +77,7 @@ def _squash(value: str) -> str:
 def ground_review(raw: dict, text: str) -> EditorialReview:
     """Keep only claims quoted verbatim from the article (the model may not invent sentences), then validate."""
     haystack = _squash(text)
-    claims = [
-        c for c in raw.get('claims') or []
-        if isinstance(c, dict) and isinstance(c.get('quote'), str) and 3 <= len(c['quote'].strip()) <= 300 and _squash(c['quote']) in haystack
-    ]
+    claims = [c for c in raw.get('claims') or [] if isinstance(c, dict) and isinstance(c.get('quote'), str) and 3 <= len(c['quote'].strip()) <= 300 and _squash(c['quote']) in haystack]
     gaps = [g for g in raw.get('gaps') or [] if isinstance(g, dict)]
     return EditorialReview.model_validate({'summary': raw.get('summary'), 'claims': claims[:6], 'gaps': gaps[:4]})
 
@@ -92,7 +103,7 @@ async def usage(db: AsyncSession, settings: Settings) -> UsageResponse:
     limit_calls = quota.limit_calls if quota else settings.ai_daily_limit
     lease = (await db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE))).scalar_one_or_none()
     # Same condition the reservation uses: a finished request releases ownership before the lease would expire.
-    busy = bool(lease and lease.owner_request_id is not None and lease.expires_at and lease.expires_at > datetime.now(timezone.utc))
+    busy = bool(lease and lease.owner_request_id is not None and lease.expires_at and lease.expires_at > datetime.now(UTC))
     return UsageResponse(
         provider='gemini',
         enabled=settings.ai_enabled and bool(settings.gemini_model) and bool(settings.gemini_api_key.get_secret_value()),
@@ -127,7 +138,7 @@ async def _quota(db: AsyncSession, settings: Settings) -> QuotaDTO:
 
 async def stats(db: AsyncSession) -> UsageStats:
     """AI use over the last 7 and 30 days, for everyone: the quota is shared too."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     usage = EditorialRequest.provider_usage
     # Only requests that reserved quota went to the provider; the rest were answered from the cache.
     called = EditorialRequest.quota_date.is_not(None)
@@ -177,16 +188,14 @@ async def _run(db: AsyncSession, settings: Settings, client: GeminiClient, princ
     if len(text) > PRECHECK_CHARS:
         raise AppError('INPUT_TOO_LONG')
 
-    existing = (
-        await db.execute(select(EditorialRequest).where(EditorialRequest.principal_id == principal.id, EditorialRequest.idempotency_key == payload.idempotencyKey))
-    ).scalar_one_or_none()
+    existing = (await db.execute(select(EditorialRequest).where(EditorialRequest.principal_id == principal.id, EditorialRequest.idempotency_key == payload.idempotencyKey))).scalar_one_or_none()
     fingerprint = revision_fingerprint(article)
 
     if existing is not None:
         if existing.article_id != article.id or existing.schema_version != task.schema_version:
             raise AppError('IDEMPOTENCY_CONFLICT')
         if existing.status in ('reserved', 'running'):
-            if existing.expires_at and existing.expires_at > datetime.now(timezone.utc):
+            if existing.expires_at and existing.expires_at > datetime.now(UTC):
                 raise AppError('AI_BUSY')
             raise AppError('AI_REQUEST_EXPIRED')
         if existing.status in ('failed', 'expired'):
@@ -198,7 +207,7 @@ async def _run(db: AsyncSession, settings: Settings, client: GeminiClient, princ
     prompt_version = task.prompt_version(settings)
     cache_key = input_hash(text, settings.gemini_model, prompt_version, task.schema_version)
     cached = (await db.execute(select(ValidatedCache).where(ValidatedCache.key == cache_key))).scalar_one_or_none()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if cached is not None and cached.expires_at > now:
         request = EditorialRequest(
             principal_id=principal.id,
@@ -219,44 +228,41 @@ async def _run(db: AsyncSession, settings: Settings, client: GeminiClient, princ
         return request.id, article.id, fingerprint, task.validate(cached.result, text), True, await _quota(db, settings)
 
     # Reserve lease + quota in a short, independent transaction.
-    async with Session() as reserve_db:
-        async with reserve_db.begin():
-            # Two first-ever requests may race to create this row.
-            await reserve_db.execute(insert(GlobalLease).values(resource=LEASE_RESOURCE, fence=0).on_conflict_do_nothing())
-            lease = (await reserve_db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE).with_for_update())).scalar_one()
-            if lease.owner_request_id is not None and lease.expires_at and lease.expires_at > datetime.now(timezone.utc):
-                raise AppError('AI_BUSY')
-            quota_row = (
-                await reserve_db.execute(select(DailyQuota).where(DailyQuota.provider == PROVIDER, DailyQuota.day == today_utc()).with_for_update())
-            ).scalar_one_or_none()
-            if quota_row is None:
-                quota_row = DailyQuota(provider=PROVIDER, day=today_utc(), used=0, limit_calls=settings.ai_daily_limit)
-                reserve_db.add(quota_row)
-                await reserve_db.flush()
-            if quota_row.used >= quota_row.limit_calls:
-                raise AppError('DAILY_QUOTA_EXCEEDED')
-            quota_row.used += 1
-            request = EditorialRequest(
-                principal_id=principal.id,
-                article_id=article.id,
-                idempotency_key=payload.idempotencyKey,
-                input_hash=cache_key,
-                revision_fingerprint=fingerprint,
-                model=settings.gemini_model,
-                prompt_version=prompt_version,
-                schema_version=task.schema_version,
-                status='running',
-                quota_date=today_utc(),
-            )
-            reserve_db.add(request)
+    async with Session() as reserve_db, reserve_db.begin():
+        # Two first-ever requests may race to create this row.
+        await reserve_db.execute(insert(GlobalLease).values(resource=LEASE_RESOURCE, fence=0).on_conflict_do_nothing())
+        lease = (await reserve_db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE).with_for_update())).scalar_one()
+        if lease.owner_request_id is not None and lease.expires_at and lease.expires_at > datetime.now(UTC):
+            raise AppError('AI_BUSY')
+        quota_row = (await reserve_db.execute(select(DailyQuota).where(DailyQuota.provider == PROVIDER, DailyQuota.day == today_utc()).with_for_update())).scalar_one_or_none()
+        if quota_row is None:
+            quota_row = DailyQuota(provider=PROVIDER, day=today_utc(), used=0, limit_calls=settings.ai_daily_limit)
+            reserve_db.add(quota_row)
             await reserve_db.flush()
-            lease.fence += 1
-            lease.owner_request_id = request.id
-            lease.expires_at = datetime.now(timezone.utc) + LEASE
-            request.lease_fence = lease.fence
-            request.expires_at = lease.expires_at
-            request_id = request.id
-            fence = lease.fence
+        if quota_row.used >= quota_row.limit_calls:
+            raise AppError('DAILY_QUOTA_EXCEEDED')
+        quota_row.used += 1
+        request = EditorialRequest(
+            principal_id=principal.id,
+            article_id=article.id,
+            idempotency_key=payload.idempotencyKey,
+            input_hash=cache_key,
+            revision_fingerprint=fingerprint,
+            model=settings.gemini_model,
+            prompt_version=prompt_version,
+            schema_version=task.schema_version,
+            status='running',
+            quota_date=today_utc(),
+        )
+        reserve_db.add(request)
+        await reserve_db.flush()
+        lease.fence += 1
+        lease.owner_request_id = request.id
+        lease.expires_at = datetime.now(UTC) + LEASE
+        request.lease_fence = lease.fence
+        request.expires_at = lease.expires_at
+        request_id = request.id
+        fence = lease.fence
 
     # End the caller's read transaction too: no connection may wait for the provider.
     await db.commit()
@@ -297,7 +303,7 @@ async def _run(db: AsyncSession, settings: Settings, client: GeminiClient, princ
 async def _finish(request_id: UUID, fence: int, provider_usage: dict, failure: str | None, result: dict | None, cache_key: str, cache_days: int) -> bool:
     """Store the outcome and release the lease. False when the lease expired and another request took over: nothing is kept then."""
     async with Session() as db, db.begin():
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         # Locked, so a new request cannot take the lease between this check and the commit.
         lease = (await db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE).with_for_update())).scalar_one()
         owned = lease.fence == fence
@@ -344,11 +350,11 @@ async def apply(db: AsyncSession, principal: Principal, payload: ApplyInput):
         draft[field] = getattr(values, field)
     article.draft = draft
     article.revision += 1
-    article.updated_at = datetime.now(timezone.utc)
+    article.updated_at = datetime.now(UTC)
     request.status = 'applied'
     request.applied_payload = {f: getattr(values, f) for f in payload.selectedFields}
     request.applied_response = {'draftRevision': article.revision, 'selectedFields': payload.selectedFields}
-    request.applied_at = datetime.now(timezone.utc)
+    request.applied_at = datetime.now(UTC)
     await db.flush()
     return ApplyResponse(
         requestId=request.id,

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -54,7 +54,7 @@ async def test_article_published_by_the_previous_release_after_the_migration(db,
     article = await db.get(Article, old.documentId)
     snapshot = await content.get_snapshot(db, article)
     article.first_published_at = None
-    snapshot.published_at = datetime.now(timezone.utc) - timedelta(days=30)
+    snapshot.published_at = datetime.now(UTC) - timedelta(days=30)
     await db.flush()
     assert (await content.public_article_detail(db, 'panduan-lama')).publishedAt == snapshot.published_at
     await _edit_and_publish(db, owner, old.documentId)

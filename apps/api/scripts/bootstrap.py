@@ -21,14 +21,13 @@ from app.security import hash_password
 
 
 async def bootstrap(username: str, role: str, password: str) -> None:
-    async with Session() as db:
-        async with db.begin():
-            existing = (await db.execute(select(Principal).where(Principal.username == username))).scalar_one_or_none()
-            if existing is not None:
-                print(f'Principal "{username}" already exists; aborting.', file=sys.stderr)
-                raise SystemExit(1)
-            principal = Principal(username=username, role=role, password_hash=hash_password(password), active=True)
-            db.add(principal)
+    async with Session() as db, db.begin():
+        existing = (await db.execute(select(Principal).where(Principal.username == username))).scalar_one_or_none()
+        if existing is not None:
+            print(f'Principal "{username}" already exists; aborting.', file=sys.stderr)
+            raise SystemExit(1)
+        principal = Principal(username=username, role=role, password_hash=hash_password(password), active=True)
+        db.add(principal)
     print(f'Created {role} principal "{username}".')
 
 

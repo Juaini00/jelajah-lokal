@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -35,7 +35,7 @@ async def get_session_principal(request: Request, db: AsyncSession = Depends(get
         raise AppError('AUTH_REQUIRED')
     digest = token_digest(raw)
     row = (await db.execute(select(AdminSession).where(AdminSession.token_hash == digest))).scalar_one_or_none()
-    if row is None or row.expires_at <= datetime.now(timezone.utc):
+    if row is None or row.expires_at <= datetime.now(UTC):
         raise AppError('AUTH_REQUIRED')
     principal = (await db.execute(select(Principal).where(Principal.id == row.principal_id, Principal.active.is_(True)))).scalar_one_or_none()
     if principal is None:

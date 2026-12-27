@@ -15,9 +15,8 @@ async def _editorial_mcp(settings, monkeypatch):
     monkeypatch.setattr(settings, 'mcp_api_key', SecretStr(KEY))
     monkeypatch.setattr(settings, 'mcp_allowed_hosts', [HOST])
     app = create_app()
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=f'https://{HOST}') as client:
-            yield client
+    async with app.router.lifespan_context(app), httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=f'https://{HOST}') as client:
+        yield client
 
 
 async def _initialize(client, **headers):

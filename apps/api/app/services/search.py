@@ -3,7 +3,7 @@
 import hashlib
 import hmac
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import case, text
 from sqlalchemy.dialects.postgresql import insert
@@ -33,10 +33,7 @@ MIN_SIMILARITY = 0.6
 
 # Words that say nothing about the subject. PostgreSQL has an Indonesian stemmer but no Indonesian stop word list.
 STOP_WORDS = frozenset(
-    'ada adalah agar akan aku anda apa apakah atau bagaimana bagi bagus bahwa banyak beberapa bisa boleh buat bukan cara cari cocok dalam dan dapat dari '
-    'dengan di dimana dong enak gimana hal hanya harus ingin ini itu jadi jangan jika juga kah kalau kami kamu kapan karena ke kenapa kita ku lagi '
-    'lah lain lebih mana mau mengapa mereka nggak nih nya oleh orang pada paling para per perlu pernah punya saat saja sambil sampai sangat saya '
-    'sebagai sebuah sedang sekitar semua seperti serta siapa sih suatu sudah supaya tapi tentang tetap tidak untuk yang yg'.split()
+    ['ada', 'adalah', 'agar', 'akan', 'aku', 'anda', 'apa', 'apakah', 'atau', 'bagaimana', 'bagi', 'bagus', 'bahwa', 'banyak', 'beberapa', 'bisa', 'boleh', 'buat', 'bukan', 'cara', 'cari', 'cocok', 'dalam', 'dan', 'dapat', 'dari', 'dengan', 'di', 'dimana', 'dong', 'enak', 'gimana', 'hal', 'hanya', 'harus', 'ingin', 'ini', 'itu', 'jadi', 'jangan', 'jika', 'juga', 'kah', 'kalau', 'kami', 'kamu', 'kapan', 'karena', 'ke', 'kenapa', 'kita', 'ku', 'lagi', 'lah', 'lain', 'lebih', 'mana', 'mau', 'mengapa', 'mereka', 'nggak', 'nih', 'nya', 'oleh', 'orang', 'pada', 'paling', 'para', 'per', 'perlu', 'pernah', 'punya', 'saat', 'saja', 'sambil', 'sampai', 'sangat', 'saya', 'sebagai', 'sebuah', 'sedang', 'sekitar', 'semua', 'seperti', 'serta', 'siapa', 'sih', 'suatu', 'sudah', 'supaya', 'tapi', 'tentang', 'tetap', 'tidak', 'untuk', 'yang', 'yg']
 )
 
 _RANK = text("""
@@ -101,7 +98,7 @@ def keyed_hash(settings: Settings, value: str) -> str:
 
 async def throttle(key: str, limit: int) -> None:
     """Fixed one-minute window, counted before any work is done."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expired = RequestThrottle.window_started_at <= now - WINDOW
     stmt = insert(RequestThrottle).values(key=key, hits=1, window_started_at=now)
     stmt = stmt.on_conflict_do_update(
@@ -120,7 +117,7 @@ async def limit_visitor(settings: Settings, visitor: str) -> None:
 
 async def _reserve_embedding(settings: Settings) -> bool:
     """Take one call from today's search allowance. The editorial quota is another row and is never touched."""
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     limit = settings.search_daily_limit
     stmt = insert(DailyQuota).values(provider=QUOTA_PROVIDER, day=today, used=1, limit_calls=limit)
     stmt = stmt.on_conflict_do_update(
@@ -138,7 +135,7 @@ async def query_vector(settings: Settings, embedder: Embedder | None, query: str
         return None
     model = settings.search_embedding_model
     key = keyed_hash(settings, f'search:query:{model}:{query.casefold()}')
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with Session() as db:
         cached = await db.get(SearchQueryCache, key)
     if cached is not None and cached.expires_at > now:
@@ -158,9 +155,7 @@ async def query_vector(settings: Settings, embedder: Embedder | None, query: str
     return vector
 
 
-async def rank(
-    db: AsyncSession, query: str, vector: list[float] | None, model: str, *, min_text: float = MIN_TEXT_SCORE, min_similarity: float = MIN_SIMILARITY
-) -> list[SearchHit]:
+async def rank(db: AsyncSession, query: str, vector: list[float] | None, model: str, *, min_text: float = MIN_TEXT_SCORE, min_similarity: float = MIN_SIMILARITY) -> list[SearchHit]:
     """Sections that pass a threshold, fused by rank; the best one stands for its article."""
     words = ' '.join(word for word in re.findall(r"[^\W_]+(?:['’-][^\W_]+)*", query.casefold()) if word not in STOP_WORDS)
     params = {

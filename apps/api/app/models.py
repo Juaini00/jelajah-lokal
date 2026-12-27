@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import Boolean, CheckConstraint, Computed, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, cast, type_coerce
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
@@ -8,7 +8,7 @@ from sqlalchemy.types import TypeDecorator, UserDefinedType
 
 
 def now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 # Fixed by the column type. Another size needs a migration and new vectors for every section.

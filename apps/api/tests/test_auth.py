@@ -105,16 +105,19 @@ async def test_unknown_username_costs_as_much_as_a_wrong_password(http, admin):
     assert unknown > known * 0.5
 
 
-@pytest.mark.parametrize('referer,allowed', [
-    ('http://127.0.0.1:8000/admin/articles', True),
-    ('http://127.0.0.1:8000', True),
-    ('http://127.0.0.1:8000.evil.com/', False),
-    ('http://127.0.0.1:8000@evil.com/', False),
-    ('http://127.0.0.1:80001/', False),
-    ('https://127.0.0.1:8000/', False),
-    ('http://[broken', False),
-    ('', False),
-])
+@pytest.mark.parametrize(
+    'referer,allowed',
+    [
+        ('http://127.0.0.1:8000/admin/articles', True),
+        ('http://127.0.0.1:8000', True),
+        ('http://127.0.0.1:8000.evil.com/', False),
+        ('http://127.0.0.1:8000@evil.com/', False),
+        ('http://127.0.0.1:80001/', False),
+        ('https://127.0.0.1:8000/', False),
+        ('http://[broken', False),
+        ('', False),
+    ],
+)
 async def test_referer_must_match_an_allowed_origin_exactly(http, admin, referer, allowed):
     token = (await _login(http, password=PASSWORD)).json()['data']['csrfToken']
     response = await http.get('/api/admin/articles', headers={'X-CSRF-Token': token, 'Referer': referer})
