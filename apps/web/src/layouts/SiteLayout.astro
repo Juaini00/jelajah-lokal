@@ -1,4 +1,6 @@
 ---
+import manropeText from '@fontsource/manrope/files/manrope-latin-400-normal.woff2?url';
+import newsreaderTitle from '@fontsource/newsreader/files/newsreader-latin-500-normal.woff2?url';
 import '@fontsource/manrope/latin-400.css';
 import '@fontsource/manrope/latin-500.css';
 import '@fontsource/manrope/latin-600.css';
@@ -22,10 +24,13 @@ interface Props {
 const { title, description, path = Astro.url.pathname, image, imageAlt, article = false, publishedAt, updatedAt, structuredData, noindex = false, lang = 'id', translations } = Astro.props;
 const HOW = { id: '/cara-dibuat', en: '/en/how-it-works' };
 const url = canonical(path);
-const ogImage = safeImage(image);
+const cover = safeImage(image);
+// Pages without a cover share one picture; apps/web/og/default.html is its source.
+const ogImage = cover ?? canonical('/og-default.png');
+const ogImageAlt = cover ? imageAlt || '' : 'Jelajah Lokal: catatan perjalanan, rasa, dan budaya.';
 const robots = noindex || !indexable() ? 'noindex, nofollow' : 'index, follow';
 // The homepage is the guide front door, so "Panduan" is the active section there too.
-const active = Astro.url.pathname === '/' || Astro.url.pathname.startsWith('/panduan') || Astro.url.pathname === '/cari' ? 'panduan' : Astro.url.pathname === '/tentang' ? 'tentang' : path === HOW[lang] ? 'how' : '';
+const active = Astro.url.pathname === '/' || /^\/(panduan|kategori|topik|cari)(\/|$)/.test(Astro.url.pathname) ? 'panduan' : Astro.url.pathname === '/tentang' ? 'tentang' : path === HOW[lang] ? 'how' : '';
 // The guides and /tentang exist only in Indonesian.
 const away = lang === 'en' ? 'id' : undefined;
 const t = lang === 'en'
@@ -38,10 +43,13 @@ const t = lang === 'en'
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href={newsreaderTitle} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={manropeText} crossorigin />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="robots" content={robots} />
     <link rel="canonical" href={url} />
+    <link rel="alternate" type="application/rss+xml" title="Jelajah Lokal" href={canonical('/rss.xml')} />
     {translations && <><link rel="alternate" hreflang="id" href={canonical(translations.id)} /><link rel="alternate" hreflang="en" href={canonical(translations.en)} /><link rel="alternate" hreflang="x-default" href={canonical(translations.en)} /></>}
     <meta property="og:locale" content={lang === 'en' ? 'en_US' : 'id_ID'} />
     <meta property="og:site_name" content="Jelajah Lokal" />
@@ -49,10 +57,14 @@ const t = lang === 'en'
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={url} />
-    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    {ogImage && <><meta property="og:image" content={ogImage} /><meta property="og:image:alt" content={imageAlt || ''} /><meta name="twitter:image" content={ogImage} /><meta name="twitter:image:alt" content={imageAlt || ''} /></>}
+    <meta property="og:image" content={ogImage} />
+    {!cover && <><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /></>}
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
     {publishedAt && <meta property="article:published_time" content={publishedAt} />}
     {updatedAt && <meta property="article:modified_time" content={updatedAt} />}
     {structuredData && <script type="application/ld+json" set:html={jsonLd(structuredData)} />}
@@ -63,9 +75,9 @@ const t = lang === 'en'
     <a class="skip-link" href="#main">{t.skip}</a>
     <div class="wrap">
       <header class="header">
-        <a href="/" class="brand" aria-label={`Jelajah Lokal — ${t.home}`}>jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i></a>
+        <a href="/" class="brand">jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i><b class="visually-hidden"> — {t.home}</b></a>
         <nav class="nav" aria-label={t.main}>
-          <a href="/panduan" hreflang={away} class:list={{ active: active === 'panduan' }} aria-current={active === 'panduan' ? 'page' : undefined}>{t.guides}</a>
+          <a href="/panduan" hreflang={away} class:list={{ active: active === 'panduan' }} aria-current={active === 'panduan' ? (Astro.url.pathname === '/panduan' ? 'page' : 'true') : undefined}>{t.guides}</a>
           <a href="/tentang" hreflang={away} class:list={{ active: active === 'tentang' }} aria-current={active === 'tentang' ? 'page' : undefined}>{t.about}</a>
           <a href={HOW[lang]} class:list={{ active: active === 'how' }} aria-current={active === 'how' ? 'page' : undefined}>{t.how}</a>
         </nav>
@@ -74,10 +86,17 @@ const t = lang === 'en'
       <footer class="footer">
         <div class="footer-top">
           <div><a href="/" class="brand">jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i></a><p>{t.tagline[0]}<br />{t.tagline[1]}</p></div>
-          <nav class="nav" aria-label={t.footer}><a href="/panduan" hreflang={away}>{t.guides}</a><a href="/tentang" hreflang={away}>{t.about}</a><a href={HOW[lang]}>{t.how}</a></nav>
+          <nav class="nav" aria-label={t.footer}><a href="/panduan" hreflang={away}>{t.guides}</a><a href="/tentang" hreflang={away}>{t.about}</a><a href={HOW[lang]}>{t.how}</a><a href="/rss.xml" data-astro-reload>RSS</a></nav>
         </div>
         <div class="footer-bottom"><span>© {new Date().getUTCFullYear()} Jelajah Lokal · {t.note}</span><span>{t.by} <a href={lang === 'en' ? `${HOW.en}#maker` : '/tentang#pembuat'}>{MAKER}</a> · <a href={GITHUB_URL} rel="me">GitHub</a></span><a href="/tentang#fotografi">{t.photos}</a></div>
       </footer>
     </div>
+    <script>
+      // ClientRouter replaces the page and announces its title to screen readers, but keyboard focus is lost with the
+      // old page. Put it at the start of the new content, where a full page load followed by the skip link would.
+      document.addEventListener('astro:after-swap', () => {
+        if (!location.hash && document.activeElement === document.body) document.getElementById('main')?.focus({ preventScroll: true });
+      });
+    </script>
   </body>
 </html>

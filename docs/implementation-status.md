@@ -23,10 +23,12 @@ The API on FastAPI Cloud is deployed by hand. Run migrations 0002 and 0003 first
 - Login limits, exact Referer check, and security headers on the editor.
 - AI calls that no longer block other requests, with one deadline shorter than the lease.
 - Reader search with words, the search index and the reader MCP (migration 0003). Search by meaning and the reader MCP are off by default.
+- Article counts on the category chips, and tag pages. The reader site leaves both out until the API has them.
 - JSON request logs, AI usage numbers, optional error tracking, and the cleanup command.
 
 ## Known gaps
 
+- Accessibility was checked with axe and the keyboard, not with a real screen reader.
 - Live runs with real Gemini, real uploads and real error tracking have not been repeated since the December changes; tests use doubles.
 - Search by meaning has not run with the real Gemini service: its threshold is a placeholder and there are no quality numbers ([evals/search](../evals/search/README.md)).
 - The Neon region is unconfirmed ([deployment.md](deployment.md)).

@@ -253,6 +253,7 @@ class PublicArticleDetail(PublicArticleCard):
     body: list[PublicBlock]
     metaDescription: str
     tags: list[str]
+    linkedTags: list[PublicName]
     sourceLinks: list[SourceLink]
     informationCheckedAt: date | None
     coverCaption: str
@@ -276,6 +277,7 @@ class PublicArticleList(DTO):
 
 class PublicCategory(PublicName):
     description: str
+    articleCount: int
 
 
 class PublicCategoryList(DTO):
@@ -303,6 +305,14 @@ class SearchMeta(DTO):
 class PublicSearch(DTO):
     data: list[SearchHit]
     meta: SearchMeta
+
+
+class PublicTag(PublicName):
+    articleCount: int
+
+
+class PublicTagList(DTO):
+    data: list[PublicTag]
 
 
 class SitemapEntry(DTO):

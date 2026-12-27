@@ -17,11 +17,15 @@ export function safeImage(value: unknown): string | undefined {
 export function guideUrl(slug: string): string {
   return `/panduan/${encodeURIComponent(slug)}`;
 }
-export function listingUrl(category: string, page = 1): string {
-  const query = new URLSearchParams();
-  if (category) query.set('kategori', category);
-  query.set('page', String(page));
-  return `/panduan?${query}`;
+export function categoryUrl(slug: string): string {
+  return `/kategori/${encodeURIComponent(slug)}`;
+}
+export function tagUrl(slug: string): string {
+  return `/topik/${encodeURIComponent(slug)}`;
+}
+/** Page 1 has no query, so every page has exactly one address. */
+export function pagedUrl(path: string, page: number): string {
+  return page > 1 ? `${path}?page=${page}` : path;
 }
 export function displayDate(value: string): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(value));

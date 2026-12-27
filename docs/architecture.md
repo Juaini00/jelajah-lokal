@@ -42,6 +42,12 @@ Until 2026-12-27 every page was `no-store`, so each visit depended on the API an
 - **The 30-second browser lifetime** lets a click reuse the page that was prefetched on hover. With `no-store` or `max-age=0`, Chromium fetched the page twice.
 - **Retries:** Astro repeats a failed `GET` once, after 150–300 ms, for network errors, timeouts, 502, 503 and 504 only. All API calls of one page share an 8-second budget, far below Vercel's 300-second default function limit. Each failed attempt is logged with its number, duration and error code, never with the token.
 
+### Categories, tags and canonical addresses
+
+- **Categories have their own pages** (`/kategori/{slug}`) instead of a filter whose canonical address was `/panduan`. A category is a real subject with a description, so it is worth indexing, and the chips are plain links that work without JavaScript. Old `?kategori=` links redirect permanently.
+- **A tag has a page only when at least two published articles use it.** With one article the page would repeat that article. The API decides this, so articles, tag pages and the sitemap cannot disagree. Tags are matched by slug, so "Pasar Pagi" and "pasar pagi" are one tag.
+- **Every page of a list is canonical to itself.** Page 2 shows other articles than page 1, so pointing it at page 1 hid them from search engines.
+
 The production admin is served by FastAPI so cookie mutations remain same-origin. A separate Vite development server uses its API proxy; it is not a production hosting boundary. Public author profiles are independent of private login identities.
 
 ## Structural publication isolation

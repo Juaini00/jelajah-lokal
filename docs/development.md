@@ -110,6 +110,10 @@ pnpm exec openapi-typescript contracts/openapi.json -o contracts/api.d.ts
 
 Frontend code must use the generated `contracts/api.d.ts`, not hand-written DTOs, once this export exists.
 
+## Change the default sharing picture
+
+Pages without a cover use `apps/web/public/og-default.png`. Its source is `apps/web/og/default.html`: open it in a browser at 1200x630 after `pnpm install` and save a screenshot over the PNG.
+
 ## Backend tests
 
 ```bash

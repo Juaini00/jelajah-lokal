@@ -24,6 +24,10 @@ export function personData() {
   return { '@type': 'Person', '@id': canonical('/tentang#pembuat'), name: MAKER, jobTitle: 'Software engineer', url: GITHUB_URL, sameAs: [GITHUB_URL, LINKEDIN_URL] };
 }
 
+export function breadcrumbData(trail: [name: string, path: string][]) {
+  return { '@type': 'BreadcrumbList', itemListElement: trail.map(([name, path], index) => ({ '@type': 'ListItem', position: index + 1, name, item: canonical(path) })) };
+}
+
 export function websiteData() {
   return { '@type': 'WebSite', '@id': canonical('/#situs'), url: canonical('/'), name: 'Jelajah Lokal', inLanguage: 'id-ID', creator: personData() };
 }

@@ -2,7 +2,7 @@ import math
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import Integer, case, func, select
+from sqlalchemy import Integer, case, func, select, true
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +27,8 @@ from app.schemas import (
     PublicCategoryList,
     PublicName,
     PublicSitemapList,
+    PublicTag,
+    PublicTagList,
     SitemapEntry,
     body_text,
     meaningful_words,
@@ -345,8 +347,51 @@ def _join_relations(stmt):
     )
 
 
-async def public_list_articles(db: AsyncSession, *, page: int, page_size: int, category_slug: str | None, featured: bool | None) -> PublicArticleList:
+# A tag page needs at least this many published articles; a page for one article only repeats that article.
+MIN_TAG_ARTICLES = 2
+
+
+def _published_tags():
+    """One row per tag of every live article, with the slug its page would have."""
+    names = func.jsonb_array_elements_text(PublishedSnapshot.data['tags']).table_valued('value').render_derived(name='tag')
+    slug = func.trim(func.regexp_replace(func.lower(names.c.value), '[^a-z0-9]+', '-', 'g'), '-')
+    return (
+        select(PublishedSnapshot.id.label('snapshot_id'), names.c.value.label('name'), slug.label('slug'))
+        .select_from(Article)
+        .join(PublishedSnapshot, Article.published_snapshot_id == PublishedSnapshot.id)
+        .join(names, true())
+        .subquery()
+    )
+
+
+async def public_tags(db: AsyncSession) -> PublicTagList:
+    used = _published_tags()
+    count = func.count(used.c.snapshot_id.distinct())
+    stmt = select(func.min(used.c.name), used.c.slug, count).where(used.c.slug != '').group_by(used.c.slug).having(count >= MIN_TAG_ARTICLES).order_by(count.desc(), used.c.slug)
+    return PublicTagList(data=[PublicTag(name=name, slug=slug, articleCount=total) for name, slug, total in (await db.execute(stmt)).all()])
+
+
+async def _linked_tags(db: AsyncSession, snapshot_id: UUID, tags: list[str]) -> list[PublicName]:
+    if not tags:
+        return []
+    used = _published_tags()
+    own = select(used.c.slug).where(used.c.snapshot_id == snapshot_id)
+    shared = select(used.c.slug).where(used.c.slug.in_(own), used.c.slug != '').group_by(used.c.slug).having(func.count(used.c.snapshot_id.distinct()) >= MIN_TAG_ARTICLES)
+    rows = (await db.execute(select(used.c.name, used.c.slug).where(used.c.snapshot_id == snapshot_id, used.c.slug.in_(shared)))).all()
+    slugs = {name: slug for name, slug in rows}
+    return [PublicName(name=tag, slug=slugs[tag]) for tag in tags if tag in slugs]
+
+
+async def public_list_articles(db: AsyncSession, *, page: int, page_size: int, category_slug: str | None, featured: bool | None, tag_slug: str | None = None) -> PublicArticleList:
+    if category_slug and tag_slug:
+        raise AppError('INVALID_REQUEST', status=400)
     filters = []
+    if tag_slug:
+        used = _published_tags()
+        snapshot_ids = (await db.execute(select(used.c.snapshot_id).where(used.c.slug == tag_slug).distinct())).scalars().all()
+        if len(snapshot_ids) < MIN_TAG_ARTICLES:
+            raise AppError('TAG_NOT_FOUND')
+        filters.append(PublishedSnapshot.id.in_(snapshot_ids))
     if category_slug:
         category_id = (await db.execute(select(CategoryRecord.id).where(CategoryRecord.slug == category_slug))).scalar_one_or_none()
         if category_id is None:
@@ -408,6 +453,7 @@ async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDet
         body=body,
         metaDescription=data['metaDescription'],
         tags=data['tags'],
+        linkedTags=await _linked_tags(db, snapshot.id, data['tags']),
         sourceLinks=data['sourceLinks'],
         informationCheckedAt=data.get('informationCheckedAt'),
         coverCaption=data['coverCaption'],
@@ -420,10 +466,15 @@ async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDet
 
 async def public_categories(db: AsyncSession) -> PublicCategoryList:
     # Follow the published snapshot, not the draft: moving a draft to another category must not change the public list.
-    used = select(PublishedSnapshot.category_id).join(Article, Article.published_snapshot_id == PublishedSnapshot.id)
-    stmt = select(CategoryRecord).where(CategoryRecord.id.in_(used)).order_by(CategoryRecord.data['order'].astext.cast(Integer), CategoryRecord.slug)
-    rows = (await db.execute(stmt)).scalars().all()
-    return PublicCategoryList(data=[PublicCategory(name=r.data['name'], slug=r.slug, description=r.data['description']) for r in rows])
+    used = (
+        select(PublishedSnapshot.category_id, func.count().label('total'))
+        .join(Article, Article.published_snapshot_id == PublishedSnapshot.id)
+        .group_by(PublishedSnapshot.category_id)
+        .subquery()
+    )
+    stmt = select(CategoryRecord, used.c.total).join(used, used.c.category_id == CategoryRecord.id).order_by(CategoryRecord.data['order'].astext.cast(Integer), CategoryRecord.slug)
+    rows = (await db.execute(stmt)).all()
+    return PublicCategoryList(data=[PublicCategory(name=r.data['name'], slug=r.slug, description=r.data['description'], articleCount=total) for r, total in rows])
 
 
 async def public_sitemap(db: AsyncSession) -> PublicSitemapList:

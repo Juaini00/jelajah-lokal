@@ -1,0 +1,14 @@
+---
+import type { Category } from '../lib/server/contracts';
+import { categoryUrl } from '../lib/urls';
+/** `current` is a category slug, or '' when every guide is shown. */
+interface Props { categories: Category[]; current?: string; }
+const { categories, current } = Astro.props;
+const total = categories.reduce((sum, category) => sum + (category.articleCount ?? NaN), 0);
+const chips = [{ slug: '', name: 'Semua', href: '/panduan', count: total }, ...categories.map(({ slug, name, articleCount }) => ({ slug, name, href: categoryUrl(slug), count: articleCount }))];
+---
+<nav aria-label="Kategori panduan">
+  <ul class="chips">
+    {chips.map(chip => <li><a class="chip" href={chip.href} aria-current={chip.slug === current ? 'page' : undefined}>{chip.name}{" "}{Number.isInteger(chip.count) && <span class="chip-count">{chip.count}<span class="visually-hidden"> panduan</span></span>}</a></li>)}
+  </ul>
+</nav>

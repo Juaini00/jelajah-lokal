@@ -99,9 +99,15 @@ This also explains "cannot publish" and "every error replaces all input" as the 
 |---|---|
 | Production, 20 visits in a row to `/`, `/panduan` and an article | All 200, p75 time to first byte 0.07–0.08 s ([performance.md](performance.md)) |
 | Lighthouse mobile on the same pages | [performance.md](performance.md) |
-| Backend tests | 56 passed |
-| Reader site tests | 22 passed |
-| Bruno, with the CI test doubles | 86 requests, 145 tests, 120 assertions passed |
+| Backend tests | 58 passed |
+| Reader site tests | 35 passed |
+| Bruno, with the CI test doubles | 88 requests, 148 tests, 123 assertions passed |
+| axe-core 4 (WCAG 2.0 to 2.2 A and AA, plus best practices), ten reader pages at 360 and 1280px | No violations. Before: the site name's label did not match its text |
+| The same on the editor: sign-in, lists, article, dialog (light), light and dark | No violations. Before: contrast, unnamed progress bar, two main landmarks |
+| Reader pages at 320, 360, 390, 640 (1280 at 200% zoom) and 768px; editor at 320, 390 and 640px | No horizontal scroll |
+| Keyboard: skip link, chips, table of contents, page change, toolbar, dialog | Focus lands on the new page; Escape closes the dialog and returns focus |
+| Reader site against the API release before the tag pages | Everything works without counts and tag links; tag pages are 404 |
+| Reader site with the API switched off | 503 on every page, feed and sitemap |
 | Content-Security-Policy, browser crawl of the site and the editor | No violations |
 | How-it-works page at 320, 360 and 1280px, with and without JavaScript | No horizontal scroll; the demo completes all three steps, and shows its text without JavaScript |
 
@@ -111,11 +117,12 @@ Not checked: real Gemini, real uploads and real error tracking with the December
 
 | Check | Result |
 |---|---|
-| Backend tests, on pgvector 0.8.7 and PostgreSQL 18 | 83 passed |
-| Reader site tests | 32 passed |
-| Bruno, with the CI test doubles | 88 requests, 148 tests, 123 assertions passed |
+| Backend tests, on pgvector 0.8.7 and PostgreSQL 18 | 85 passed |
+| Reader site tests | 45 passed |
+| Bruno, with the CI test doubles | 90 requests, 151 tests, 126 assertions passed |
 | Migration 0003 up, down to 0002, and up again on an empty database | Passed |
 | `/panduan` and `/cari` (results, nothing found, invalid) at 360 and 1280px | No horizontal scroll |
+| axe on `/panduan` and `/cari` (empty, results, nothing found, invalid) at 360 and 1280px | No violations |
 | Search from the box on `/panduan`, then opening the first result | Lands on the matching section |
 | Claude Code connecting to a local `/mcp-public/` | Connected |
 | Editorial `/mcp/` with a valid key, on a host listed in `MCP_ALLOWED_HOSTS` | 200. It was 421 before the fix: the server ignored the setting and only accepted localhost |

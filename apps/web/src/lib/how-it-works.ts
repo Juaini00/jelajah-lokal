@@ -133,9 +133,9 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
         ['Skor Performance Lighthouse beranda, ponsel', '88', '94 dan 99'],
       ],
       counts: [
-        { value: '83', label: 'tes backend' },
-        { value: '148', label: 'tes alur API dari luar' },
-        { value: '32', label: 'tes situs pembaca' },
+        { value: '85', label: 'tes backend' },
+        { value: '151', label: 'tes alur API dari luar' },
+        { value: '45', label: 'tes situs pembaca' },
         { value: '5', label: 'tool MCP redaksi' },
       ],
       note: 'Waktu respons diukur dari pantai timur Amerika Serikat, jadi pembaca di Indonesia akan mendapat angka yang lebih besar. *Diukur di komputer lokal.',
@@ -189,7 +189,6 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
       ],
       nextTitle: 'Berikutnya',
       next: [
-        'Memperbaiki pengalaman membaca dan aksesibilitas.',
         'Menguji pencarian makna dengan Gemini sungguhan, lalu menyalakannya.',
         'Tes otomatis di peramban dan evaluasi mutu usulan AI.',
       ],
@@ -285,9 +284,9 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
         ['Lighthouse mobile Performance score, home page', '88', '94 and 99'],
       ],
       counts: [
-        { value: '83', label: 'backend tests' },
-        { value: '148', label: 'API tests from the outside' },
-        { value: '32', label: 'reader site tests' },
+        { value: '85', label: 'backend tests' },
+        { value: '151', label: 'API tests from the outside' },
+        { value: '45', label: 'reader site tests' },
         { value: '5', label: 'editorial MCP tools' },
       ],
       note: 'Response times were measured from the US East coast, so readers in Indonesia will see higher numbers. *Measured on a local machine.',
@@ -341,7 +340,6 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
       ],
       nextTitle: 'Next',
       next: [
-        'Better reading experience and accessibility.',
         'Testing search by meaning with the real Gemini service, then switching it on.',
         'Automated browser tests, and an evaluation of the AI suggestions.',
       ],

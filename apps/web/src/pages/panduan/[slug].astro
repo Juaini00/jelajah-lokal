@@ -6,9 +6,9 @@ import ContentImage from '../../components/ContentImage.astro';
 import ErrorState from '../../components/ErrorState.astro';
 import { outline } from '../../lib/article';
 import { contentApi, ContentError } from '../../lib/server/api';
-import { canonical } from '../../lib/server/seo';
+import { breadcrumbData, canonical } from '../../lib/server/seo';
 import type { PublicArticleCard, PublicArticleDetail } from '../../lib/server/contracts';
-import { displayDate, guideUrl, listingUrl, safeImage, safeLink } from '../../lib/urls';
+import { categoryUrl, displayDate, guideUrl, safeImage, safeLink, tagUrl } from '../../lib/urls';
 
 const { slug } = Astro.params;
 const { article, articles } = contentApi();
@@ -62,15 +62,7 @@ const structuredData = data ? {
       author: { '@type': 'Person', name: data.author.name },
       publisher: { '@type': 'Organization', name: 'Jelajah Lokal' },
     },
-    {
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Beranda', item: canonical('/') },
-        { '@type': 'ListItem', position: 2, name: 'Panduan', item: canonical('/panduan') },
-        { '@type': 'ListItem', position: 3, name: data.category.name, item: canonical(listingUrl(data.category.slug)) },
-        { '@type': 'ListItem', position: 4, name: data.title, item: url },
-      ],
-    },
+    breadcrumbData([['Beranda', '/'], ['Panduan', '/panduan'], [data.category.name, categoryUrl(data.category.slug)], [data.title, guideUrl(data.slug)]]),
   ],
 } : undefined;
 const sourceUrl = data ? safeLink(data.imageSourceUrl) : undefined;
@@ -95,11 +87,11 @@ const crumbTitle = data && data.title.length > 48 ? `${data.title.slice(0, 48)}â
       <nav class="crumb" aria-label="Telusur">
         <a href="/">Beranda</a><span class="sep" aria-hidden="true">â†’</span>
         <a href="/panduan">Panduan</a><span class="sep" aria-hidden="true">â†’</span>
-        <a href={listingUrl(data.category.slug)}>{data.category.name}</a><span class="sep" aria-hidden="true">â†’</span>
+        <a href={categoryUrl(data.category.slug)}>{data.category.name}</a><span class="sep" aria-hidden="true">â†’</span>
         <span class="cur" aria-current="page">{crumbTitle}</span>
       </nav>
       <header class="art-head">
-        <div class="art-top"><a class="category" href={listingUrl(data.category.slug)}>{data.category.name}</a>{data.regionLabel && <span class="sample">{data.regionLabel}</span>}</div>
+        <div class="art-top"><a class="category" href={categoryUrl(data.category.slug)}>{data.category.name}</a>{data.regionLabel && <span class="sample">{data.regionLabel}</span>}</div>
         <h1>{data.title}</h1>
         <p class="dek">{data.excerpt}</p>
         <div class="byline">
@@ -131,7 +123,7 @@ const crumbTitle = data && data.title.length > 48 ? `${data.title.slice(0, 48)}â
               <dt>Kategori</dt><dd>{data.category.name}</dd>
               {data.regionLabel && <><dt>Wilayah</dt><dd>{data.regionLabel}</dd></>}
               <dt>Waktu baca</dt><dd>{data.readingTimeMinutes} menit</dd>
-              <dt>Status info</dt><dd>{data.informationCheckedAt ? `Diperiksa ${displayDate(data.informationCheckedAt)}` : <a href="#sumber">Lihat catatan sumber</a>}</dd>
+              <dt>Status info</dt><dd>{data.informationCheckedAt ? `Diperiksa ${displayDate(data.informationCheckedAt)}` : <a href="#sumber">Tanpa harga atau jadwal</a>}</dd>
             </dl>
           </div>
           <div class="share" data-share hidden>
@@ -145,7 +137,7 @@ const crumbTitle = data && data.title.length > 48 ? `${data.title.slice(0, 48)}â
         </aside>
         <div class="article-text">
           <ArticleBody blocks={data.body} />
-          {data.tags.length > 0 && <div class="tags" aria-label="Topik"><span class="eyebrow">Topik</span><ul>{data.tags.map(tag => <li>{tag}</li>)}</ul></div>}
+          {data.tags.length > 0 && <div class="tags"><span class="eyebrow" id="tags-title">Topik</span><ul aria-labelledby="tags-title">{data.tags.map(tag => { const link = data.linkedTags?.find(item => item.name === tag); return <li>{link ? <a href={tagUrl(link.slug)}>{tag}</a> : tag}</li>; })}</ul></div>}
         </div>
       </div>
 
@@ -154,7 +146,8 @@ const crumbTitle = data && data.title.length > 48 ? `${data.title.slice(0, 48)}â
         <h3>Dari mana panduan ini berasal</h3>
         <dl class="src-grid">
           <dt class="src-k">Status</dt>
-          <dd class="src-v"><span class:list={['sample', { 'sample-ok': data.informationCheckedAt }]}>{data.informationCheckedAt ? `Diperiksa ${displayDate(data.informationCheckedAt)}` : 'Belum ada tanggal pemeriksaan'}</span></dd>
+          {/* Without a date, the editor has marked the guide as making no operational claims: publishing requires one or the other. */}
+          <dd class="src-v">{data.informationCheckedAt ? <span class="sample sample-ok">Diperiksa {displayDate(data.informationCheckedAt)}</span> : 'Panduan ini tidak memuat harga, jadwal, atau kontak, jadi tidak perlu tanggal pemeriksaan.'}</dd>
           {data.sourceLinks.length > 0 && <>
             <dt class="src-k">Sumber</dt>
             <dd class="src-v"><ul>{data.sourceLinks.map(source => {
@@ -167,11 +160,11 @@ const crumbTitle = data && data.title.length > 48 ? `${data.title.slice(0, 48)}â
           <dt class="src-k">Penulis</dt>
           <dd class="src-v">{data.author.name}</dd>
         </dl>
-        <p class="caution"><b>Catatan.</b> Harga, rute, dan jam operasional dapat berubah. Periksa ulang ke sumbernya sebelum dijadikan acuan perjalanan.</p>
+        <p class="caution"><b>Catatan.</b> {data.informationCheckedAt ? 'Harga, rute, dan jam operasional dapat berubah. Periksa ulang ke sumbernya sebelum dijadikan acuan perjalanan.' : 'Sebelum berangkat, tanyakan harga, rute, dan jam buka langsung kepada pengelola atau warga setempat.'}</p>
       </aside>
 
       {related.length > 0 && <section class="related" aria-labelledby="related-title">
-        <div class="section-head"><div><span class="eyebrow">Bacaan berikutnya</span><h2 id="related-title">Lanjutkan menjelajah.</h2></div>{related.some(item => item.category.slug === data.category.slug) ? <a class="textlink" href={listingUrl(data.category.slug)}>Semua {data.category.name} <span aria-hidden="true">â†’</span></a> : <a class="textlink" href="/panduan">Semua panduan <span aria-hidden="true">â†’</span></a>}</div>
+        <div class="section-head"><div><span class="eyebrow">Bacaan berikutnya</span><h2 id="related-title">Lanjutkan menjelajah.</h2></div>{related.some(item => item.category.slug === data.category.slug) ? <a class="textlink" href={categoryUrl(data.category.slug)}>Semua {data.category.name} <span aria-hidden="true">â†’</span></a> : <a class="textlink" href="/panduan">Semua panduan <span aria-hidden="true">â†’</span></a>}</div>
         <div class="grid">{related.map(item => <ArticleCard article={item} />)}</div>
       </section>}
 

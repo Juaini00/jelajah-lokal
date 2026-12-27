@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Eye, EyeOff, FileText, Images, LogIn, LogOut, Menu, Sparkles, Tags, UserRound, WifiOff, X } from 'lucide-react'
 import { api, describeError, isApiError, login, sessionStore, useSession } from './lib/api'
@@ -72,14 +72,14 @@ function LoginForm({ presetUsername = '', onDone }: { presetUsername?: string; o
 }
 
 function LoginScreen() {
-  return <div className="login-screen">
+  return <main className="login-screen">
     <div className="login-card">
-      <div className="brand-mark large">JL</div>
+      <div className="brand-mark large" aria-hidden>JL</div>
       <h1>Masuk ke Jelajah Lokal</h1>
       <p>Ruang editorial untuk menulis dan menerbitkan panduan perjalanan.</p>
       <LoginForm />
     </div>
-  </div>
+  </main>
 }
 
 function Page({ path }: { path: string }) {
@@ -87,6 +87,13 @@ function Page({ path }: { path: string }) {
   useEffect(() => {
     const titles: Record<string, string> = { articles: id ? 'Edit artikel' : 'Artikel', media: 'Media', categories: 'Kategori', authors: 'Penulis', assistant: 'Editorial Assistant' }
     document.title = `${titles[section] ?? 'Admin'} · Jelajah Lokal`
+  }, [section, id])
+  // Links change the page without a reload, so move keyboard and screen reader focus to the new content.
+  const firstPage = useRef(true)
+  useEffect(() => {
+    if (!section) return
+    if (!firstPage.current) document.getElementById('main')?.focus({ preventScroll: true })
+    firstPage.current = false
   }, [section, id])
   useEffect(() => { if (!section) void navigate('/articles', { replace: true, force: true }) }, [section])
 
@@ -120,7 +127,7 @@ function Shell({ session }: { session: Session }) {
 
   return <div className="shell">
     <a href="#main" className="skip-link">Langsung ke konten</a>
-    <aside className={`sidebar ${navOpen ? 'open' : ''}`}>
+    <aside aria-label="Menu" className={`sidebar ${navOpen ? 'open' : ''}`}>
       <div className="brand"><span className="brand-mark">JL</span><span><strong>Jelajah Lokal</strong><small>Editorial</small></span></div>
       <nav aria-label="Navigasi utama">
         {nav.map(group => <div key={group.group} className="nav-group">

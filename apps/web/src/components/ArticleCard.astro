@@ -2,12 +2,12 @@
 import ContentImage from './ContentImage.astro';
 import { displayDate, guideUrl } from '../lib/urls';
 import type { PublicArticleCard } from '../lib/server/contracts';
-interface Props { article: PublicArticleCard; }
-const { article } = Astro.props;
+interface Props { article: PublicArticleCard; eager?: boolean; }
+const { article, eager } = Astro.props;
 ---
 <article class="card">
   <a href={guideUrl(article.slug)}>
-    <ContentImage cover={article.cover} />
+    <ContentImage cover={article.cover} eager={eager} />
     <span class="category">{article.category.name}</span>
     <h3>{article.title}</h3>
     <p>{article.excerpt}</p>

@@ -57,9 +57,9 @@ Every step by hand: [docs/development.md](docs/development.md).
 
 | What | Command | Size on 27 December 2026 |
 |---|---|---|
-| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 83 tests |
-| API from the outside (Bruno) | `pnpm api:acceptance` ([setup](docs/development.md#api-acceptance-tests-bruno)) | 148 tests in 88 requests |
-| Reader site | `pnpm test:web` | 32 tests |
+| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 85 tests |
+| API from the outside (Bruno) | `pnpm api:acceptance` ([setup](docs/development.md#api-acceptance-tests-bruno)) | 151 tests in 90 requests |
+| Reader site | `pnpm test:web` | 45 tests |
 | Types | `pnpm check` | |
 
 CI runs all of them with a fake Gemini client, so no provider key is needed.

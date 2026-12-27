@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tags */
+        get: operations["tags_api_public_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/sitemap-entries": {
         parameters: {
             query?: never;
@@ -1160,6 +1177,8 @@ export interface components {
             metaDescription: string;
             /** Tags */
             tags: string[];
+            /** Linkedtags */
+            linkedTags: components["schemas"]["PublicName"][];
             /** Sourcelinks */
             sourceLinks: components["schemas"]["SourceLink"][];
             /** Informationcheckedat */
@@ -1192,6 +1211,8 @@ export interface components {
             slug: string;
             /** Description */
             description: string;
+            /** Articlecount */
+            articleCount: number;
         };
         /** PublicCategoryList */
         PublicCategoryList: {
@@ -1236,6 +1257,20 @@ export interface components {
         PublicSitemapList: {
             /** Data */
             data: components["schemas"]["SitemapEntry"][];
+        };
+        /** PublicTag */
+        PublicTag: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Articlecount */
+            articleCount: number;
+        };
+        /** PublicTagList */
+        PublicTagList: {
+            /** Data */
+            data: components["schemas"]["PublicTag"][];
         };
         /** QuotaDTO */
         QuotaDTO: {
@@ -1451,6 +1486,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 category?: string | null;
+                tag?: string | null;
                 featured?: boolean | null;
             };
             header?: never;
@@ -1526,6 +1562,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicCategoryList"];
+                };
+            };
+        };
+    };
+    tags_api_public_tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTagList"];
                 };
             };
         };
