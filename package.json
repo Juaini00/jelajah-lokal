@@ -6,6 +6,8 @@
     "node": "24.19.0"
   },
   "scripts": {
+    "local:setup": "node scripts/local.mjs setup",
+    "local:dev": "node scripts/local.mjs dev",
     "dev:web": "pnpm --filter apps-web dev --host 127.0.0.1",
     "build": "pnpm -r build",
     "check": "pnpm -r check",
