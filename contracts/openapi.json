@@ -52,6 +52,23 @@
             }
           },
           {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
             "name": "featured",
             "in": "query",
             "required": false,
@@ -142,6 +159,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicCategoryList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/tags": {
+      "get": {
+        "summary": "Tags",
+        "operationId": "tags_api_public_tags_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTagList"
                 }
               }
             }
@@ -2929,6 +2964,13 @@
             "type": "array",
             "title": "Tags"
           },
+          "linkedTags": {
+            "items": {
+              "$ref": "#/components/schemas/PublicName"
+            },
+            "type": "array",
+            "title": "Linkedtags"
+          },
           "sourceLinks": {
             "items": {
               "$ref": "#/components/schemas/SourceLink"
@@ -2986,6 +3028,7 @@
           "body",
           "metaDescription",
           "tags",
+          "linkedTags",
           "sourceLinks",
           "informationCheckedAt",
           "coverCaption",
@@ -3030,6 +3073,10 @@
           "description": {
             "type": "string",
             "title": "Description"
+          },
+          "articleCount": {
+            "type": "integer",
+            "title": "Articlecount"
           }
         },
         "additionalProperties": false,
@@ -3037,7 +3084,8 @@
         "required": [
           "name",
           "slug",
-          "description"
+          "description",
+          "articleCount"
         ],
         "title": "PublicCategory"
       },
@@ -3131,6 +3179,47 @@
           "data"
         ],
         "title": "PublicSitemapList"
+      },
+      "PublicTag": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "articleCount": {
+            "type": "integer",
+            "title": "Articlecount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "slug",
+          "articleCount"
+        ],
+        "title": "PublicTag"
+      },
+      "PublicTagList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PublicTag"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PublicTagList"
       },
       "QuotaDTO": {
         "properties": {

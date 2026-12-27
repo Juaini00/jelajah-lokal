@@ -29,7 +29,8 @@ tests {
     const data = res.getBody().data;
     expect(data).to.be.an("array");
     for (const category of data) {
-      expect(category).to.include.all.keys("name", "slug", "description");
+      expect(category).to.include.all.keys("name", "slug", "description", "articleCount");
+      expect(category.articleCount).to.be.at.least(1);
       expect(category).to.not.have.any.keys("documentId", "order");
     }
   });
