@@ -32,9 +32,14 @@ MIN_TEXT_SCORE = 0.35
 MIN_SIMILARITY = 0.6
 
 # Words that say nothing about the subject. PostgreSQL has an Indonesian stemmer but no Indonesian stop word list.
+# ruff: disable[SIM905]
 STOP_WORDS = frozenset(
-    ['ada', 'adalah', 'agar', 'akan', 'aku', 'anda', 'apa', 'apakah', 'atau', 'bagaimana', 'bagi', 'bagus', 'bahwa', 'banyak', 'beberapa', 'bisa', 'boleh', 'buat', 'bukan', 'cara', 'cari', 'cocok', 'dalam', 'dan', 'dapat', 'dari', 'dengan', 'di', 'dimana', 'dong', 'enak', 'gimana', 'hal', 'hanya', 'harus', 'ingin', 'ini', 'itu', 'jadi', 'jangan', 'jika', 'juga', 'kah', 'kalau', 'kami', 'kamu', 'kapan', 'karena', 'ke', 'kenapa', 'kita', 'ku', 'lagi', 'lah', 'lain', 'lebih', 'mana', 'mau', 'mengapa', 'mereka', 'nggak', 'nih', 'nya', 'oleh', 'orang', 'pada', 'paling', 'para', 'per', 'perlu', 'pernah', 'punya', 'saat', 'saja', 'sambil', 'sampai', 'sangat', 'saya', 'sebagai', 'sebuah', 'sedang', 'sekitar', 'semua', 'seperti', 'serta', 'siapa', 'sih', 'suatu', 'sudah', 'supaya', 'tapi', 'tentang', 'tetap', 'tidak', 'untuk', 'yang', 'yg']
+    'ada adalah agar akan aku anda apa apakah atau bagaimana bagi bagus bahwa banyak beberapa bisa boleh buat bukan cara cari cocok dalam dan dapat dari '
+    'dengan di dimana dong enak gimana hal hanya harus ingin ini itu jadi jangan jika juga kah kalau kami kamu kapan karena ke kenapa kita ku lagi '
+    'lah lain lebih mana mau mengapa mereka nggak nih nya oleh orang pada paling para per perlu pernah punya saat saja sambil sampai sangat saya '
+    'sebagai sebuah sedang sekitar semua seperti serta siapa sih suatu sudah supaya tapi tentang tetap tidak untuk yang yg'.split()
 )
+# ruff: enable[SIM905]
 
 _RANK = text("""
 WITH terms AS (

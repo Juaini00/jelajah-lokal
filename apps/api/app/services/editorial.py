@@ -284,7 +284,7 @@ async def _run(db: AsyncSession, settings: Settings, client: GeminiClient, princ
         failure = 'PROVIDER_RATE_LIMITED'
     except GeminiProviderError:
         failure = 'AI_PROVIDER_ERROR'
-    except Exception:
+    except Exception:  # noqa: BLE001 - whatever happened, the lease must be released
         failure = 'INVALID_AI_OUTPUT'
     provider_usage = {
         'model': settings.gemini_model,

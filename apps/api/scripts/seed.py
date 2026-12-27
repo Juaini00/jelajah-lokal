@@ -66,7 +66,7 @@ async def seed(owner_username: str | None) -> None:
                         'sourceUrl': asset['sourceUrl'],
                         'license': asset['license'],
                     },
-                    created_at=datetime.fromisoformat(asset['createdAt'].replace('Z', '+00:00')),
+                    created_at=datetime.fromisoformat(asset['createdAt']),
                 )
             )
 

@@ -142,7 +142,7 @@ async def test_error_tracking_sends_no_content(http, settings, monkeypatch):
 
 def _alembic(url, *args):
     # The production server is never involved: the URL is a database created by the test.
-    result = subprocess.run([sys.executable, '-m', 'alembic', *args], env={**os.environ, 'DATABASE_URL': url}, capture_output=True, text=True, timeout=60)
+    result = subprocess.run([sys.executable, '-m', 'alembic', *args], env={**os.environ, 'DATABASE_URL': url}, capture_output=True, text=True, timeout=60, check=False)
     assert result.returncode == 0, result.stderr[-2000:]
 
 
@@ -171,8 +171,10 @@ async def test_migrations_up_backfill_and_down(settings):
                 "INSERT INTO authors (id, slug, data) VALUES (gen_random_uuid(), 'a', '{}')",
                 "INSERT INTO media (id, public_id, asset_id, data, created_at) VALUES (gen_random_uuid(), 'p', 'a', '{}', now())",
                 "INSERT INTO articles (id, owner_id, revision, slug, draft, created_at, updated_at) SELECT gen_random_uuid(), id, 1, s, '{}', now(), now() FROM principals, (VALUES ('terbit'), ('draf')) v(s)",
-                'INSERT INTO published_snapshots (id, article_id, revision, slug, category_id, author_id, cover_media_id, data, published_at) '
-                "SELECT gen_random_uuid(), a.id, 1, a.slug, c.id, w.id, m.id, '{}', '2026-10-07T00:00:00Z' FROM articles a, categories c, authors w, media m WHERE a.slug = 'terbit'",
+                (
+                    'INSERT INTO published_snapshots (id, article_id, revision, slug, category_id, author_id, cover_media_id, data, published_at) '
+                    "SELECT gen_random_uuid(), a.id, 1, a.slug, c.id, w.id, m.id, '{}', '2026-10-07T00:00:00Z' FROM articles a, categories c, authors w, media m WHERE a.slug = 'terbit'"
+                ),
             ):
                 await conn.execute(text(statement))
         await target.dispose()

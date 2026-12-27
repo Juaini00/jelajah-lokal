@@ -1,4 +1,7 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
+from pydantic import ValidationError
 
 from app.errors import AppError
 from app.schemas import ArticleCreate, ArticlePatch
@@ -121,3 +124,14 @@ async def test_unpublished_article_can_be_deleted(db, admin_principal_factory):
     with pytest.raises(AppError) as exc:
         await content.load_owned_article(db, owner, draft.documentId)
     assert exc.value.code == 'ARTICLE_NOT_FOUND'
+
+
+@pytest.mark.parametrize(('ahead', 'accepted'), [(timedelta(0), True), (timedelta(hours=14), True), (timedelta(hours=38), False)])
+def test_the_checked_date_may_be_today_anywhere_on_earth(ahead, accepted):
+    # In Makassar (UTC+8) the date changes eight hours before it does in UTC.
+    day = (datetime.now(UTC) + ahead).date()
+    if accepted:
+        assert ArticleCreate(title='Judul uji', informationCheckedAt=day).informationCheckedAt == day
+    else:
+        with pytest.raises(ValidationError):
+            ArticleCreate(title='Judul uji', informationCheckedAt=day)

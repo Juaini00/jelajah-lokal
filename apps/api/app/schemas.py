@@ -1,6 +1,6 @@
 import re
-from datetime import date, datetime
-from typing import Annotated, Generic, Literal, TypeVar
+from datetime import UTC, date, datetime, timedelta
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -153,7 +153,8 @@ class WritingFields(DTO):
     def body_limit(self):
         if len(body_text([b.model_dump(mode='json') for b in self.body])) > 20000:
             raise ValueError('Body text exceeds 20,000 characters')
-        if self.informationCheckedAt and self.informationCheckedAt > date.today():
+        # The editor's own date can be ahead of UTC, by up to 14 hours.
+        if self.informationCheckedAt and self.informationCheckedAt > (datetime.now(UTC) + timedelta(hours=14)).date():
             raise ValueError('Checked date cannot be in the future')
         return self
 
@@ -324,10 +325,7 @@ class PublicSitemapList(DTO):
     data: list[SitemapEntry]
 
 
-T = TypeVar('T')
-
-
-class Data(DTO, Generic[T]):
+class Data[T](DTO):
     data: T
 
 

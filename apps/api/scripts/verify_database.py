@@ -51,7 +51,7 @@ async def main() -> int:
             return 2
         try:
             results.append(await fingerprint(url))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - only the type is reported
             # Driver messages can contain the host or user, so report only the error type.
             print(f'Could not read {name}: {type(exc).__name__}', file=sys.stderr)
             return 2
