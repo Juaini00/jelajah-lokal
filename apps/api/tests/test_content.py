@@ -1,7 +1,7 @@
 import pytest
 
 from app.errors import AppError
-from app.schemas import ArticleCreate, ArticlePatch, RevisionInput
+from app.schemas import ArticleCreate, ArticlePatch
 from app.services import content
 
 
