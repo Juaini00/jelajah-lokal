@@ -13,5 +13,8 @@ export default defineConfig({
   // Fetch the next page on hover/focus so ClientRouter swaps feel instant. The pages' short browser cache
   // (src/lib/server/cache.ts) lets the click reuse the prefetched response.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
+  // Keep scripts and styles in files, so the Content-Security-Policy needs no inline exceptions.
+  build: { inlineStylesheets: 'never' },
+  vite: { build: { assetsInlineLimit: 0 } },
   server: { host: '127.0.0.1', port: 4321 },
 });
