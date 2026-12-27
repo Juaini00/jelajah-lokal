@@ -41,7 +41,7 @@ The `fastapi[standard]` dependency in `apps/api/pyproject.toml` provides the off
    ```bash
    uv run --directory apps/api fastapi deploy
    ```
-   On first run this creates a FastAPI Cloud app/project tied to this directory; subsequent runs redeploy to the same project. The actual resulting URL is assigned by FastAPI Cloud at deploy time — it must be recorded here (or in `docs/verification.md`, coordinator-owned) only after an actual deploy is observed, never guessed in advance.
+   On first run this creates a FastAPI Cloud app/project tied to this directory; subsequent runs redeploy to the same project. The actual resulting URL is assigned by FastAPI Cloud at deploy time — record it here once a deploy has been observed.
 4. Logout, if needed: `uv run --directory apps/api fastapi cloud logout`
 
 ### Required configuration before a real deploy
@@ -58,7 +58,7 @@ using `DATABASE_DIRECT_URL` configured for the Neon direct (non-pooled) connecti
 
 ## Database: Neon
 
-1. Provision a Neon project and database (owner action; requires an approved Neon account — none exists yet per `docs/implementation-status.md`).
+1. Provision a Neon project and database (owner action; production already has one, see Status).
 2. Collect both connection strings Neon provides: the pooled (PgBouncer) connection for `DATABASE_URL`, and the direct connection for `DATABASE_DIRECT_URL`. Require TLS (`sslmode=require` or equivalent) on both; do not disable certificate verification when translating the URL for `asyncpg`.
 3. Set `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` so that `instances × workers × (DB_POOL_SIZE + DB_MAX_OVERFLOW)` stays within Neon's connection limit for the provisioned tier, with headroom for migrations/backup/admin connections run outside the app (see `docs/architecture.md`).
 4. Run `uv run --directory apps/api alembic upgrade head` against `DATABASE_DIRECT_URL` before pointing the live app at the new database.
@@ -94,7 +94,7 @@ No separate deployment step — Cloudinary is a managed SaaS accessed via `CLOUD
 2. Public reader site loads and successfully fetches from the deployed API (`API_URL` points at the deployed backend, not localhost).
 3. Admin login works over HTTPS with `Secure`, `HttpOnly`, `SameSite=Strict` cookies (`ADMIN_COOKIE_SECURE=true` in production).
 4. `/mcp` rejects requests without a valid `X-MCP-API-Key` and accepts them with the production `MCP_API_KEY`.
-5. Record actual observed URLs, response codes, and timestamps in `docs/verification.md` (coordinator-owned) — this file intentionally contains no such claims.
+5. Record URLs, response codes and times in `docs/verification.md`.
 
 ## Open items
 
