@@ -21,6 +21,8 @@ pnpm --filter admin build                         # writes apps/api/admin_dist (
 uv run --directory apps/api fastapi deploy        # API + admin
 git push origin main                              # Vercel rebuilds the public site
 ```
+Run migrations before deploying the API. Migration 0002 only adds a column and a table, so the previous API release keeps working after it.
+
 Env vars: `uv run --directory apps/api fastapi cloud env list` and `vercel env ls`. Migrations: run `alembic upgrade head` with `DATABASE_URL` set to the Neon **direct** URL (host without `-pooler`).
 
 ## Backend: FastAPI Cloud
@@ -44,7 +46,7 @@ The `fastapi[standard]` dependency in `apps/api/pyproject.toml` provides the off
 
 ### Required configuration before a real deploy
 
-Set these as FastAPI Cloud project secrets/environment variables (never commit them, never put them in a public-prefixed name): `DATABASE_URL`, `DATABASE_DIRECT_URL`, `ADMIN_SESSION_SECRET`, `ADMIN_COOKIE_SECURE=true`, `ADMIN_ALLOWED_ORIGINS` (production admin origin only), `CORS_ALLOWED_ORIGINS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_ENABLED`, `MCP_API_KEY`, `MCP_ALLOWED_HOSTS` (production host only), `MEDIA_ALLOWED_HOSTS`, `ENVIRONMENT=production`.
+Set these as FastAPI Cloud project secrets/environment variables (never commit them, never put them in a public-prefixed name): `DATABASE_URL`, `DATABASE_DIRECT_URL`, `ADMIN_SESSION_SECRET`, `ADMIN_COOKIE_SECURE=true`, `ADMIN_ALLOWED_ORIGINS` (production admin origin only), `CORS_ALLOWED_ORIGINS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_ENABLED`, `MCP_API_KEY`, `MCP_ALLOWED_HOSTS` (production host only), `MEDIA_ALLOWED_HOSTS`, `ENVIRONMENT=production`. Optional: `CLIENT_IP_HEADER=cf-connecting-ip` (per-address login limit; the API's responses come through Cloudflare, which overwrites this header) and `SENTRY_DSN`.
 
 Run migrations against the production database before or immediately after the first deploy that depends on them:
 

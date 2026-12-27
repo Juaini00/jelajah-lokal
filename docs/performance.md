@@ -2,7 +2,27 @@
 
 Measured numbers only. Each table states when, from where and how it was taken, so later phases can repeat it.
 
-## Phase 1 (2026-12-27, local; not deployed yet)
+## Phase 1, live site (2026-12-27, commit `09886e8`)
+
+The reader site had been deployed; the API still ran the previous release, so its query changes are not in these numbers. Same test point and `curl` method as the baseline, 20 requests per page in a row, 10:30 UTC.
+
+| Page | Status | TTFB p50 | TTFB p75 | TTFB max | `x-vercel-cache` |
+|---|---|---|---|---|---|
+| `/` | 20 × 200 | 0.07 s | 0.08 s | 0.27 s | 20 HIT |
+| `/panduan` | 20 × 200 | 0.07 s | 0.08 s | 0.26 s | 20 HIT |
+| article | 20 × 200 | 0.07 s | 0.07 s | 0.30 s | 19 HIT, 1 MISS |
+
+The target was a p75 below 0.3 s from the cache. Requests that missed the cache while the API was awake took 0.22–0.30 s.
+
+Lighthouse mobile, 2 runs per page (Performance / Accessibility / Best Practices / SEO):
+
+| Page | Run 1 | Run 2 | CLS |
+|---|---|---|---|
+| `/` | 94 / 100 / 100 / 100 | 99 / 100 / 100 / 100 | 0, 0.057 |
+| `/panduan` | 99 / 98 / 100 / 100 | 100 / 98 / 100 / 100 | 0 |
+| article | 100 / 100 / 100 / 100 | 100 / 100 / 100 / 100 | 0.04 |
+
+## Phase 1, local (2026-12-27)
 
 | Measure | Before | After |
 |---|---|---|
@@ -18,7 +38,7 @@ Same methods as the baseline below. `tests/test_public_queries.py` fails if any 
 
 - **Combined endpoints were not added.** A page needs at most 6 queries, and most of its API calls run in parallel.
 - **No index was added.** With 10 published articles there is nothing for one to improve.
-- **Not measured yet:** response times from the CDN cache, 20 visits in a row, and visits after idle. They need this phase on the live site.
+- **Not measured yet:** the first visit after idle with this phase live.
 
 ## Baseline (Phase 0, 2026-12-27, commit `b83bd61`)
 

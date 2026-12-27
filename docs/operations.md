@@ -108,6 +108,33 @@ FastAPI Cloud and static frontend hosts generally support redeploying a previous
 - Errors returned to clients use the shared envelope `{error:{code,message,requestId,retryable}}`; `requestId` is the correlation key for matching a client-visible error to server logs — log it alongside the full internal exception server-side.
 - Local Postgres container logs: `docker compose -f infra/compose.yaml --env-file .env logs -f postgres`
 
+### Request log
+
+Each API request writes one JSON line: `requestId`, `method`, `route` (the template, not the path), `status`, `durationMs`, `queries`, and `errorCode` or `errorType` when there is one. Bodies, query strings, headers and addresses are never logged, and Uvicorn's own access log is turned off because it prints the address. Successful `/healthz` checks are skipped.
+
+### Error tracking (off by default)
+
+Set `SENTRY_DSN` to send unexpected API errors to Sentry or a compatible service. Only the error type, stack trace and route are sent; messages, headers, bodies, query strings, local variables and addresses are removed (`app/observability.py`). Remove the variable to turn it off. No account has been created, and delivery to a real project has not been tested. The reader site logs its API failures as JSON in the Vercel function logs and has no error tracking.
+
+### AI usage
+
+The Editorial Assistant page shows requests, cache answers, failures, tokens and response time for the last 7 and 30 days. Tokens and response time exist only for requests made after migration 0002 was released.
+
+## Cleaning up old rows
+
+```bash
+uv run --directory apps/api python -m scripts.cleanup --dry-run   # count only
+uv run --directory apps/api python -m scripts.cleanup             # delete, in batches of 500
+```
+
+It removes expired sessions, expired AI cache entries, finished login windows, and editorial requests older than 90 days (`--retention-days`, at least 30). Requests that still hold their lease are kept. It uses `DATABASE_URL`, so check which database that is first. Run it monthly by hand, or from a machine you trust that already holds the database URL, for example with cron:
+
+```cron
+0 3 1 * * cd /path/to/jelajah-lokal && uv run --directory apps/api python -m scripts.cleanup >> cleanup.log 2>&1
+```
+
+Nothing schedules it today. It has only been run against local PostgreSQL.
+
 ## Kill-switches
 
 | Switch | Effect | How |
@@ -115,7 +142,9 @@ FastAPI Cloud and static frontend hosts generally support redeploying a previous
 | `AI_ENABLED=false` | Disables Gemini-backed editorial generation/apply; manual draft/publish CMS workflow remains fully usable | Set in `.env` (or provider secret store) and restart the API process |
 | `MCP_ENABLED=false` | Disables the `/mcp` Streamable HTTP endpoint entirely | Set in `.env` (or provider secret store) and restart the API process |
 | Rotate `MCP_API_KEY` | Immediately revokes all existing MCP client access (one shared key = one shared principal) | Generate a new value, update the secret store, restart the API process, redistribute the new key only to authorized holders |
-| Rotate `ADMIN_SESSION_SECRET` | Invalidates all existing admin/editor sessions, forcing re-login | Generate a new value, update the secret store, restart the API process |
+| Rotate `ADMIN_SESSION_SECRET` | Forgets known login devices and resets the login limits. It does **not** end sessions: those are random tokens stored in `admin_sessions` | Generate a new value, update the secret store, restart the API process |
+| End all sessions | Every admin and editor must log in again | `DELETE FROM admin_sessions` on the application database |
+| Clear the login limit | Lets a blocked username or address try again at once | `DELETE FROM login_throttles` on the application database |
 | Revoke a single session | Logs out one principal without affecting others | `POST /api/admin/logout` as that principal, or an operator-run database update against that session row if the account is compromised and the holder cannot log out themselves |
 
 `AI_MOCK_MODE` exists in `.env.example` for forward compatibility but the current backend implementation explicitly rejects `AI_MOCK_MODE=true` at config load as a runtime fallback — it is not a production or staging kill-switch; isolated tests use explicit dependency doubles instead. Do not rely on it operationally until/unless that changes.
