@@ -412,6 +412,23 @@ class UsageResponse(QuotaDTO):
     busy: bool
 
 
+class UsagePeriod(DTO):
+    days: int
+    requests: int
+    providerCalls: int
+    cacheHits: int
+    cacheHitRate: float | None
+    failures: int
+    failureRate: float | None
+    inputTokens: int
+    outputTokens: int
+    averageLatencyMs: int | None
+
+
+class UsageStats(DTO):
+    periods: list[UsagePeriod]
+
+
 class FieldIssue(DTO):
     field: str
     message: str

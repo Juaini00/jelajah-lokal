@@ -337,6 +337,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/editorial/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Editorial Stats */
+        get: operations["editorial_stats_api_admin_editorial_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/editorial/generate": {
         parameters: {
             query?: never;
@@ -1304,6 +1321,29 @@ export interface components {
              */
             italic: boolean;
         };
+        /** UsagePeriod */
+        UsagePeriod: {
+            /** Days */
+            days: number;
+            /** Requests */
+            requests: number;
+            /** Providercalls */
+            providerCalls: number;
+            /** Cachehits */
+            cacheHits: number;
+            /** Cachehitrate */
+            cacheHitRate: number | null;
+            /** Failures */
+            failures: number;
+            /** Failurerate */
+            failureRate: number | null;
+            /** Inputtokens */
+            inputTokens: number;
+            /** Outputtokens */
+            outputTokens: number;
+            /** Averagelatencyms */
+            averageLatencyMs: number | null;
+        };
         /** UsageResponse */
         UsageResponse: {
             /** Used */
@@ -1326,6 +1366,11 @@ export interface components {
             resetsAt: string;
             /** Busy */
             busy: boolean;
+        };
+        /** UsageStats */
+        UsageStats: {
+            /** Periods */
+            periods: components["schemas"]["UsagePeriod"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -2167,6 +2212,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageResponse"];
+                };
+            };
+        };
+    };
+    editorial_stats_api_admin_editorial_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageStats"];
                 };
             };
         };

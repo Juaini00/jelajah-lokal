@@ -1,3 +1,4 @@
+import asyncio
 import io
 from uuid import UUID
 
@@ -12,6 +13,8 @@ from app.errors import AppError
 from app.models import MediaRecord
 
 MAX_BYTES = 5 * 1024 * 1024
+# Seconds. The SDK has no default timeout of its own.
+UPLOAD_TIMEOUT = 60
 ALLOWED_FORMATS = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp'}
 
 _configured = False
@@ -49,10 +52,13 @@ def _validate_image(content: bytes) -> tuple[str, int, int]:
 
 
 async def upload_media(db: AsyncSession, settings: Settings, *, content: bytes, credit: str, source_url: str, license_: str) -> MediaRecord:
-    fmt, width, height = _validate_image(content)
+    # Decoding the image and the Cloudinary SDK both block, so they run in a worker thread.
+    fmt, width, height = await asyncio.to_thread(_validate_image, content)
     _configure(settings)
+    # Give the connection back while the provider works.
+    await db.commit()
     try:
-        result = cloudinary.uploader.upload(content, folder=settings.cloudinary_folder, resource_type='image', overwrite=False, unique_filename=True)
+        result = await asyncio.to_thread(cloudinary.uploader.upload, content, folder=settings.cloudinary_folder, resource_type='image', overwrite=False, unique_filename=True, timeout=UPLOAD_TIMEOUT)
     except Exception as exc:
         raise AppError('MEDIA_PROVIDER_ERROR') from exc
     row = MediaRecord(
