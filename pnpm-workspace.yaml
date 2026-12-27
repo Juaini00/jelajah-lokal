@@ -3,3 +3,8 @@ packages:
   - apps/admin
 onlyBuiltDependencies:
   - esbuild
+# Fixed versions of build-time and optional packages whose parents still ask for a vulnerable one. Remove when `pnpm audit --prod` passes without.
+overrides:
+  "css-select>domutils": 4.1.0
+  "@mapbox/node-pre-gyp>tar": 8.2.2
+  "@vercel/functions>ws": 8.23.4
