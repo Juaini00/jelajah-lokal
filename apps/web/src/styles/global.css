@@ -168,6 +168,7 @@ main:focus { outline: none; }
 .guide-line + .search-form { margin-top: 36px; }
 .search-intro h1 { margin-bottom: 32px; }
 .search-intro { padding-bottom: 40px; }
+.search-intro .intro-top { align-items: center; }
 .search-results { padding: 36px 0 0; border-top: 1px solid #DCDFD8; }
 .search-results h2 { font-size: 30px; overflow-wrap: anywhere; }
 .search-results ol { list-style: none; margin-top: 12px; padding: 0; max-width: 760px; }
@@ -359,6 +360,13 @@ main:focus { outline: none; }
 .how-table th, .how-table td { padding: 12px 12px 12px 0; border-bottom: 1px solid #DCDFD8; text-align: left; vertical-align: top; font-weight: 500; }
 .how-table thead th { font-size: 13px; font-weight: 700; color: #626C64; }
 .how-table td:last-child { color: #235940; font-weight: 700; }
+.how-table.how-search { margin-top: 18px; }
+.how-search td { color: #202A25; font-weight: 500; }
+.how-search td:last-child { color: #202A25; font-weight: 500; }
+.how-note + h3 { margin-top: 26px; }
+.how-body h3 + .how-list { margin-top: 14px; }
+.how-body .how-status { margin: 22px 0; }
+.how-command { margin-top: 20px; padding: 16px 18px; background: #F0F2EC; border-radius: 4px; font-size: 13px; line-height: 1.7; overflow-x: auto; }
 .how-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; border-top: 0; }
 .how-body .how-note { margin: 24px 0 8px; font-size: 13px; line-height: 1.7; color: #626C64; }
 .demo { border: 1px solid #DCDFD8; border-radius: 5px; padding: 28px; }

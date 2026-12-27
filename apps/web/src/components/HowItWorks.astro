@@ -3,7 +3,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 import FlowDiagram from './FlowDiagram.astro';
 import MetadataDemo from './MetadataDemo.astro';
 import { demoVideo } from '../lib/demo-video';
-import { HOW_IT_WORKS, PERFORMANCE_URL, VERIFICATION_URL, type Lang } from '../lib/how-it-works';
+import { HOW_IT_WORKS, PERFORMANCE_URL, SEARCH_EVAL_URL, VERIFICATION_URL, type Lang } from '../lib/how-it-works';
 import { GITHUB_URL, LINKEDIN_URL, MAKER, SOURCE_URL } from '../lib/maker';
 import { canonical, personData } from '../lib/server/seo';
 interface Props { lang: Lang }
@@ -93,6 +93,33 @@ const structuredData = {
       <ul class="how-facts how-counts">{t.numbers.counts.map(count => <li><strong>{count.value}</strong><span>{count.label}</span></li>)}</ul>
       <p class="how-note">{t.numbers.note}</p>
       <a class="textlink" href={PERFORMANCE_URL}>{t.numbers.link} <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="how-section" id="pencarian">
+    <div><span class="eyebrow">{t.search.eyebrow}</span><h2>{t.search.heading}</h2></div>
+    <div class="how-body">
+      {t.search.body.map(text => <p>{text}</p>)}
+      <a class="textlink" href="/cari" hreflang={lang === 'en' ? 'id' : undefined}>{t.search.tryIt} <span aria-hidden="true">→</span></a>
+      <table class="how-table how-search">
+        <thead><tr>{t.search.columns.map(column => <th scope="col">{column}</th>)}</tr></thead>
+        <tbody>{t.search.rows.map(([name, ...values]) => <tr><th scope="row">{name}</th>{values.map(value => <td>{value}</td>)}</tr>)}</tbody>
+      </table>
+      <p class="how-note">{t.search.note} {t.search.explain}</p>
+      <h3>{t.search.failedTitle}</h3>
+      <ul class="how-list">{t.search.failed.map(item => <li><q lang="id">{item.query}</q><br />{item.result}</li>)}</ul>
+      <a class="textlink" href={SEARCH_EVAL_URL}>{t.search.link} <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="how-section" id="mcp">
+    <div><span class="eyebrow">{t.mcp.eyebrow}</span><h2>{t.mcp.heading}</h2></div>
+    <div class="how-body">
+      <p>{t.mcp.body}</p>
+      <ul class="how-list">{t.mcp.tools.map(tool => <li>{tool}</li>)}</ul>
+      <p class="how-status">{t.mcp.status}</p>
+      <ol class="how-steps">{t.mcp.steps.map(step => <li>{step}</li>)}</ol>
+      <pre class="how-command" tabindex="0"><code>{t.mcp.command}</code></pre>
     </div>
   </section>
 
