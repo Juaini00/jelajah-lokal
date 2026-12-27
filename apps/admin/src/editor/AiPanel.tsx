@@ -159,7 +159,7 @@ export function AiPanel({ controls, article, draft, dirty, ensureSaved, onApplie
             {field !== 'tags' && <span className={`counter ${error ? 'over' : 'ok'}`}>{codePoints(suggestion.values[field])}</span>}
           </label>
           {field === 'tags'
-            ? <TagInput id="ai-tags" value={suggestion.values.tags} onChange={tags => set({ tags })} max={LIMITS.tags} invalid={!!error} />
+            ? <TagInput id="ai-tags" label="Usulan Tag" value={suggestion.values.tags} onChange={tags => set({ tags })} max={LIMITS.tags} invalid={!!error} />
             : <textarea rows={field === 'excerpt' ? 4 : 3} value={suggestion.values[field]} onChange={e => set({ [field]: e.target.value })} aria-label={`Usulan ${fieldLabel[field]}`} />}
           {error && <p className="field-error">{error}</p>}
           <small className="ai-current">Saat ini: {current ? <span>{current}</span> : <em>kosong</em>}</small>

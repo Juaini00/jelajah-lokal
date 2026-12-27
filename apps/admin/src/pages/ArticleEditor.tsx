@@ -86,6 +86,7 @@ function ArticleEditor({ server }: { server: Article }) {
      Clean editor → adopt silently; unsaved edits → offer a merge instead of letting the next save fail. */
   useEffect(() => {
     if (busy || server.updatedAt <= baseline.updatedAt) return
+    // oxlint-disable-next-line react/set-state-in-effect -- the query cache is the external system here
     if (server.revision === baseline.revision) setBaseline(server)
     else if (!dirty) { adopt(server); toast.info(`Draft diperbarui ke r${server.revision}`, 'Versi terbaru dimuat dari server.') }
     else setRemote(server)
@@ -244,7 +245,8 @@ function ArticleEditor({ server }: { server: Article }) {
 
   function setTitle(title: string) {
     update('title', title)
-    if (autoSlug) update('slug', slugify(title))
+    // The address of a published article never changes, also right after publishing it here.
+    if (autoSlug && !published) update('slug', slugify(title))
   }
 
   function pickCover(media: Media | null) {
