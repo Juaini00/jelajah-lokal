@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Node, mergeAttributes, type Editor } from '@tiptap/core'
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type ReactNodeViewProps } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -74,6 +74,17 @@ function Tool({ label, shortcut, active, disabled, onClick, children }: { label:
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
+/** Arrow keys, Home and End move between toolbar buttons, as the toolbar role promises. */
+function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+  if (!(event.target instanceof HTMLButtonElement)) return
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+  const index = buttons.indexOf(event.target)
+  const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: buttons.length - 1 }[event.key]
+  if (next === undefined) return
+  event.preventDefault()
+  buttons[(next + buttons.length) % buttons.length].focus()
+}
+
 function Toolbar({ editor, onInsertImage }: { editor: Editor; onInsertImage: () => void }) {
   const state = useEditorState({
     editor,
@@ -101,7 +112,7 @@ function Toolbar({ editor, onInsertImage }: { editor: Editor; onInsertImage: () 
     setLinkDraft(null)
   }
 
-  return <div className="toolbar" role="toolbar" aria-label="Format isi artikel">
+  return <div className="toolbar" role="toolbar" aria-label="Format isi artikel" onKeyDown={moveFocus}>
     <Tool label="Paragraf" active={state.paragraph} onClick={() => chain().setParagraph().run()}><Pilcrow size={16} /></Tool>
     <Tool label="Subjudul H2" shortcut={`${mod}+Alt+2`} active={state.h2} onClick={() => chain().toggleHeading({ level: 2 }).run()}><Heading2 size={16} /></Tool>
     <Tool label="Subjudul H3" shortcut={`${mod}+Alt+3`} active={state.h3} onClick={() => chain().toggleHeading({ level: 3 }).run()}><Heading3 size={16} /></Tool>
@@ -119,11 +130,11 @@ function Toolbar({ editor, onInsertImage }: { editor: Editor; onInsertImage: () 
     <Tool label="Urungkan" shortcut={`${mod}+Z`} disabled={!state.canUndo} onClick={() => chain().undo().run()}><Undo2 size={16} /></Tool>
     <Tool label="Ulangi" shortcut={`${mod}+Shift+Z`} disabled={!state.canRedo} onClick={() => chain().redo().run()}><Redo2 size={16} /></Tool>
     {linkDraft !== null && <div className="link-popover" role="group" aria-label="Edit tautan">
-      <input ref={linkInput} type="url" value={linkDraft} placeholder="https://contoh.id/halaman" aria-invalid={linkInvalid}
+      <input ref={linkInput} type="url" aria-label="Alamat tautan" value={linkDraft} placeholder="https://contoh.id/halaman" aria-invalid={linkInvalid}
         onChange={e => setLinkDraft(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyLink() } if (e.key === 'Escape') { e.preventDefault(); setLinkDraft(null); editor.commands.focus() } }} />
       <button type="button" className="btn btn-sm btn-primary" disabled={linkInvalid} onClick={applyLink}>{linkDraft ? 'Pasang' : 'Hapus tautan'}</button>
-      <button type="button" className="btn btn-sm btn-ghost" onClick={() => setLinkDraft(null)}>Batal</button>
+      <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setLinkDraft(null); editor.commands.focus() }}>Batal</button>
       {linkInvalid && <p className="field-error"><AlertCircle size={14} />Gunakan URL http(s) lengkap tanpa spasi.</p>}
     </div>}
   </div>

@@ -1,4 +1,4 @@
-import type { ArticleList, Categories, PublicArticleDetail, SitemapEntries } from './contracts';
+import type { ArticleList, Categories, PublicArticleDetail, SitemapEntries, Tags } from './contracts';
 
 export class ContentError extends Error {
   readonly status: number;
@@ -100,8 +100,9 @@ function card(value: unknown): boolean {
   return record(value) && string(value.documentId) && slug(value.slug) && string(value.title) && string(value.excerpt) && record(value.category) && string(value.category.name) && slug(value.category.slug) && record(value.author) && string(value.author.name) && slug(value.author.slug) && cover(value.cover) && date(value.publishedAt) && integer(value.readingTimeMinutes) && typeof value.featured === 'boolean';
 }
 export interface ContentApi {
-  articles(query?: { page?: number; pageSize?: number; category?: string; featured?: boolean }): Promise<ArticleList>;
+  articles(query?: { page?: number; pageSize?: number; category?: string; tag?: string; featured?: boolean }): Promise<ArticleList>;
   categories(): Promise<Categories>;
+  tags(): Promise<Tags>;
   article(slug: string): Promise<{ data: PublicArticleDetail }>;
   sitemapEntries(): Promise<SitemapEntries>;
 }
@@ -113,17 +114,21 @@ export function contentApi(budgetMs = PAGE_BUDGET_MS): ContentApi {
     articles(query = {}) {
       const params = new URLSearchParams({ page: String(query.page || 1), pageSize: String(query.pageSize || 9) });
       if (query.category) params.set('category', query.category);
+      if (query.tag) params.set('tag', query.tag);
       if (query.featured !== undefined) params.set('featured', String(query.featured));
       return request(`/api/public/articles?${params}`, value => record(value) && Array.isArray(value.data) && value.data.every(card) && record(value.meta) && ['page', 'pageSize', 'pageCount', 'total'].every(key => integer(value.meta && (value.meta as RecordValue)[key])), deadline);
     },
     categories() {
-      return request('/api/public/categories', value => record(value) && Array.isArray(value.data) && value.data.every(item => record(item) && string(item.name) && slug(item.slug) && string(item.description)), deadline);
+      return request('/api/public/categories', value => record(value) && Array.isArray(value.data) && value.data.every(item => record(item) && string(item.name) && slug(item.slug) && string(item.description) && (item.articleCount === undefined || integer(item.articleCount))), deadline);
+    },
+    tags() {
+      return request('/api/public/tags', value => record(value) && Array.isArray(value.data) && value.data.every(item => record(item) && string(item.name) && slug(item.slug) && integer(item.articleCount)), deadline);
     },
     article(articleSlug) {
       return request(`/api/public/articles/${encodeURIComponent(articleSlug)}`, value => {
         if (!record(value) || !record(value.data) || !card(value.data)) return false;
         const data = value.data;
-        return Array.isArray(data.body) && string(data.metaDescription) && Array.isArray(data.tags) && data.tags.every(string) && Array.isArray(data.sourceLinks) && data.sourceLinks.every(item => record(item) && string(item.label) && string(item.url) && (item.accessedAt === null || date(item.accessedAt))) && (data.informationCheckedAt === null || date(data.informationCheckedAt)) && ['coverCaption', 'imageCredit', 'imageSourceUrl', 'regionLabel'].every(key => string(data[key])) && date(data.updatedAt);
+        return Array.isArray(data.body) && string(data.metaDescription) && Array.isArray(data.tags) && data.tags.every(string) && (data.linkedTags === undefined || (Array.isArray(data.linkedTags) && data.linkedTags.every(item => record(item) && string(item.name) && slug(item.slug)))) && Array.isArray(data.sourceLinks) && data.sourceLinks.every(item => record(item) && string(item.label) && string(item.url) && (item.accessedAt === null || date(item.accessedAt))) && (data.informationCheckedAt === null || date(data.informationCheckedAt)) && ['coverCaption', 'imageCredit', 'imageSourceUrl', 'regionLabel'].every(key => string(data[key])) && date(data.updatedAt);
       }, deadline);
     },
     sitemapEntries() {

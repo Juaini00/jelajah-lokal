@@ -15,12 +15,16 @@ export type PublicArticleCard = {
   cover: Cover; publishedAt: string; readingTimeMinutes: number; featured: boolean;
 };
 export type PublicArticleDetail = PublicArticleCard & {
-  body: Block[]; metaDescription: string; tags: string[];
+  body: Block[]; metaDescription: string; tags: string[]; linkedTags?: { name: string; slug: string }[];
   sourceLinks: { label: string; url: string; accessedAt: string | null }[];
   informationCheckedAt: string | null; coverCaption: string; imageCredit: string;
   imageSourceUrl: string; regionLabel: string; updatedAt: string;
 };
 export type ArticleList = { data: PublicArticleCard[]; meta: { page: number; pageSize: number; pageCount: number; total: number } };
-export type Category = { name: string; slug: string; description: string };
+// `linkedTags` and `articleCount` are optional because the site is deployed before the API: it must also
+// work with an API that does not send them yet.
+export type Category = { name: string; slug: string; description: string; articleCount?: number };
 export type Categories = { data: Category[] };
+export type Tag = { name: string; slug: string; articleCount: number };
+export type Tags = { data: Tag[] };
 export type SitemapEntries = { data: { slug: string; updatedAt: string }[] };

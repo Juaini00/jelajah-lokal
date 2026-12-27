@@ -1,0 +1,11 @@
+---
+import ListingPage from '../../components/ListingPage.astro';
+import { loadListing } from '../../lib/server/listing';
+import { categoryUrl } from '../../lib/urls';
+
+const slug = Astro.params.slug ?? '';
+const listing = await loadListing({ kind: 'category', slug }, Astro.url.searchParams.get('page'));
+if (listing.status === 200) Astro.locals.cacheable = true;
+else Astro.response.status = listing.status;
+---
+<ListingPage listing={listing} path={categoryUrl(slug)} kind="Kategori" />

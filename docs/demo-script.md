@@ -13,7 +13,7 @@ This script walks a reviewer through the live application end to end. Every step
 ## 1. Public reader experience
 
 1. Open the homepage (`/`). OBSERVED: homepage renders featured + latest articles matching seed data (screenshot `docs/verification-shots/desktop-home.png`).
-2. Open `/panduan`, filter by a category via the native GET form. OBSERVED: `GET /panduan?kategori=kuliner` returns exactly 1 of 5 articles (the Kuliner one); unfiltered returns all 5.
+2. Open `/panduan`, open a category from the chips (plain links, no JavaScript needed). OBSERVED: `/kategori/kuliner` shows only the Kuliner articles; `/panduan` shows all of them.
 3. Paginate with a category selected. OBSERVED: category/page preserved in pagination link `href`s (verified in rendered HTML; not separately re-clicked this run).
 4. Open an article detail page from the list. OBSERVED: title, author, category, date, reading time, source section, cover credit all render; body renders only allowlisted block types.
 5. Open `/tentang`. OBSERVED: honest illustrative/AI/portfolio disclosure text renders, no invented operational claims.

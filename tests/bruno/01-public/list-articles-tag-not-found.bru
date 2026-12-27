@@ -1,0 +1,24 @@
+meta {
+  name: GET public articles with unknown tag slug
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/public/articles?tag=does-not-exist-slug
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{apiContentToken}}
+}
+
+params:query {
+  tag: does-not-exist-slug
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.code: eq TAG_NOT_FOUND
+}

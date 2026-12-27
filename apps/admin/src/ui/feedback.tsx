@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
 
 /* Dialog — native <dialog> modal: focus trap, Escape, inert background for free. */
@@ -7,6 +7,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
   size?: 'sm' | 'md' | 'lg' | 'xl'; variant?: 'center' | 'sheet'; busy?: boolean; dismissible?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   const pressedBackdrop = useRef(false)
   const canClose = dismissible && !busy
   useEffect(() => {
@@ -19,6 +20,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     ref={ref}
     className={`dialog dialog-${size} dialog-${variant}`}
     aria-busy={busy}
+    aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); if (canClose) onClose() }}
     // Close only when the press both starts and ends on the backdrop (a text-selection drag must not dismiss).
     onMouseDown={event => { pressedBackdrop.current = event.target === ref.current }}
@@ -26,7 +28,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
   >
     {open && <div className="dialog-frame">
       <header className="dialog-header">
-        <div><h2>{title}</h2>{description && <p>{description}</p>}</div>
+        <div><h2 id={titleId}>{title}</h2>{description && <p>{description}</p>}</div>
         {dismissible && <button type="button" className="icon-button" aria-label="Tutup" disabled={busy} onClick={onClose}><X size={18} /></button>}
       </header>
       {children && <div className="dialog-body">{children}</div>}
@@ -84,10 +86,11 @@ export function FeedbackHost() {
       </>}>
       {request?.message && <div className="confirm-message">{request.message}</div>}
     </Dialog>
-    <div className="toaster" role="region" aria-label="Notifikasi">
+    {/* The live region is always present: screen readers miss messages in one that appears together with its text. */}
+    <div className="toaster" role="region" aria-label="Notifikasi" aria-live="polite">
       {toasts.map(t => {
         const Icon = toastIcon[t.tone]
-        return <div key={t.id} className={`toast toast-${t.tone}`} role={t.tone === 'error' ? 'alert' : 'status'}>
+        return <div key={t.id} className={`toast toast-${t.tone}`} role={t.tone === 'error' ? 'alert' : undefined}>
           <Icon size={18} />
           <div><strong>{t.title}</strong>{t.detail && <p>{t.detail}</p>}</div>
           <button type="button" className="icon-button" aria-label="Tutup notifikasi" onClick={() => dismiss(t.id)}><X size={16} /></button>

@@ -1,0 +1,30 @@
+meta {
+  name: GET public tags
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/public/tags
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{apiContentToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("only tags shared by at least two published articles are listed", function () {
+    const data = res.getBody().data;
+    expect(data).to.be.an("array");
+    for (const tag of data) {
+      expect(tag).to.have.all.keys("name", "slug", "articleCount");
+      expect(tag.articleCount).to.be.at.least(2);
+    }
+  });
+}

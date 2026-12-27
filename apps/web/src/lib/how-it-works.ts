@@ -131,9 +131,9 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
         ['Skor Performance Lighthouse beranda, ponsel', '88', '94 dan 99'],
       ],
       counts: [
-        { value: '56', label: 'tes backend' },
-        { value: '145', label: 'tes alur API dari luar' },
-        { value: '22', label: 'tes situs pembaca' },
+        { value: '58', label: 'tes backend' },
+        { value: '148', label: 'tes alur API dari luar' },
+        { value: '35', label: 'tes situs pembaca' },
         { value: '5', label: 'tool MCP' },
       ],
       note: 'Waktu respons diukur dari pantai timur Amerika Serikat, jadi pembaca di Indonesia akan mendapat angka yang lebih besar. *Diukur di komputer lokal.',
@@ -151,7 +151,6 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
       ],
       nextTitle: 'Berikutnya',
       next: [
-        'Memperbaiki pengalaman membaca dan aksesibilitas.',
         'Pencarian berdasarkan makna: "tempat tenang untuk pagi hari" menemukan artikel danau, walaupun katanya berbeda.',
         'Tes otomatis di peramban dan evaluasi mutu usulan AI.',
       ],
@@ -247,9 +246,9 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
         ['Lighthouse mobile Performance score, home page', '88', '94 and 99'],
       ],
       counts: [
-        { value: '56', label: 'backend tests' },
-        { value: '145', label: 'API tests from the outside' },
-        { value: '22', label: 'reader site tests' },
+        { value: '58', label: 'backend tests' },
+        { value: '148', label: 'API tests from the outside' },
+        { value: '35', label: 'reader site tests' },
         { value: '5', label: 'MCP tools' },
       ],
       note: 'Response times were measured from the US East coast, so readers in Indonesia will see higher numbers. *Measured on a local machine.',
@@ -267,7 +266,6 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
       ],
       nextTitle: 'Next',
       next: [
-        'Better reading experience and accessibility.',
         'Search by meaning: "a quiet place for the morning" finds the article about a lake, even though the words differ.',
         'Automated browser tests, and an evaluation of the AI suggestions.',
       ],
