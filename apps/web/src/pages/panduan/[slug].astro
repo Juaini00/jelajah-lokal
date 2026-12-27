@@ -5,12 +5,13 @@ import ArticleCard from '../../components/ArticleCard.astro';
 import ContentImage from '../../components/ContentImage.astro';
 import ErrorState from '../../components/ErrorState.astro';
 import { outline } from '../../lib/article';
-import { article, articles, ContentError } from '../../lib/server/api';
+import { contentApi, ContentError } from '../../lib/server/api';
 import { canonical } from '../../lib/server/seo';
 import type { PublicArticleCard, PublicArticleDetail } from '../../lib/server/contracts';
 import { displayDate, guideUrl, listingUrl, safeImage, safeLink } from '../../lib/urls';
 
 const { slug } = Astro.params;
+const { article, articles } = contentApi();
 let data: PublicArticleDetail | undefined;
 let status: 200 | 404 | 503 = 200;
 
@@ -25,11 +26,13 @@ if (!slug) {
 }
 if (status !== 200) Astro.response.status = status;
 
-/* Related reading: same category first, topped up with the latest guides. Optional — a failure only hides the section. */
+/* Related reading: same category first, topped up with the latest guides. Optional — a failure only hides the section,
+   but the incomplete page is then kept out of the CDN cache. */
 let related: PublicArticleCard[] = [];
 if (data) {
   const current = data;
   const [sameCategory, latest] = await Promise.allSettled([articles({ category: current.category.slug, pageSize: 4 }), articles({ pageSize: 6 })]);
+  Astro.locals.cacheable = sameCategory.status === 'fulfilled' && latest.status === 'fulfilled';
   for (const result of [sameCategory, latest]) {
     if (result.status !== 'fulfilled') continue;
     for (const item of result.value.data) {

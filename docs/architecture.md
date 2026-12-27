@@ -31,7 +31,16 @@ Authorized MCP client -> /mcp -> fixed service principal -> shared services
 Editorial services -> persisted reservation/lease -> Gemini -> validated result
 ```
 
-Astro holds the content read token on the server only. Its initial HTML contains titles, canonical/OG/Twitter metadata and escaped JSON-LD. All content routes are SSR and `no-store`; API outages produce genuine 503 pages instead of seed-fixture fallbacks. Public routes are `/`, `/panduan`, `/panduan/{slug}`, `/tentang`, `/sitemap.xml`, `/robots.txt`, and `/healthz`. Category filtering uses a native GET form and pagination preserves the category. Drafts never enter the dynamic sitemap.
+Astro holds the content read token on the server only. Its initial HTML contains titles, canonical/OG/Twitter metadata and escaped JSON-LD. All content routes are SSR; API outages produce genuine 503 pages instead of seed-fixture fallbacks. Public routes are `/`, `/panduan`, `/panduan/{slug}`, `/tentang`, `/sitemap.xml`, `/robots.txt`, and `/healthz`. Category filtering uses a native GET form and pagination preserves the category. Drafts never enter the dynamic sitemap.
+
+### Reader-site caching and retries
+
+Until 2026-12-27 every page was `no-store`, so each visit depended on the API and the database being awake. Complete public pages are now cached by the Vercel CDN: fresh for 60 seconds, then served stale for up to 5 minutes while Vercel refreshes them in the background. A page opts in only after it has rendered complete content (`Astro.locals.cacheable`, applied in `src/lib/server/cache.ts`), so errors, invalid queries and pages with a missing section stay `no-store`.
+
+- **Withdrawing an article** relies on this lifetime, not on a purge. An unpublished article disappears from the CDN within 6 minutes. A browser that already loaded it can reuse its own copy for 30 seconds more. Purging by tag would be faster, but the backend would have to hold a Vercel access token and a failed purge would still need the lifetime as a fallback.
+- **A visit after a longer quiet period still reaches the API.** The CDN cache is also separate per region, so it does not hide a cold start from the first visitor in a region.
+- **The 30-second browser lifetime** lets a click reuse the page that was prefetched on hover. With `no-store` or `max-age=0`, Chromium fetched the page twice.
+- **Retries:** Astro repeats a failed `GET` once, after 150–300 ms, for network errors, timeouts, 502, 503 and 504 only. All API calls of one page share an 8-second budget, far below Vercel's 300-second default function limit. Each failed attempt is logged with its number, duration and error code, never with the token.
 
 The production admin is served by FastAPI so cookie mutations remain same-origin. A separate Vite development server uses its API proxy; it is not a production hosting boundary. Public author profiles are independent of private login identities.
 
@@ -39,7 +48,7 @@ The production admin is served by FastAPI so cookie mutations remain same-origin
 
 An article has a mutable draft revision and a separately stored published representation. The published snapshot contains title, slug, blocks, excerpt, SEO, tags, source information, public timestamps, and resolved category/author/cover values. It is not just a `publishedAt` flag over mutable draft fields. Later edits to draft, taxonomy, author, media associations, or AI metadata cannot leak into the live representation.
 
-Draft creation permits incomplete writing. Save accepts the expected revision and rejects stale writes with `409 ARTICLE_CHANGED`. Publish locks/validates the complete current draft and atomically replaces the snapshot; required relations, safe cover, alt text, >=150 meaningful words, and field limits must pass. Published slugs cannot change in P0. Operational claims require a genuinely checked date; sample content must not fabricate one. Unpublish removes the snapshot's public visibility on the next fresh list/detail/sitemap request. Draft-only/nonexistent slugs return the same public 404. Only unpublished articles may be deleted. Relations referenced by either a draft or a snapshot remain protected from deletion.
+Draft creation permits incomplete writing. Save accepts the expected revision and rejects stale writes with `409 ARTICLE_CHANGED`. Publish locks/validates the complete current draft and atomically replaces the snapshot; required relations, safe cover, alt text, >=150 meaningful words, and field limits must pass. Published slugs cannot change in P0. Operational claims require a genuinely checked date; sample content must not fabricate one. Unpublish removes the snapshot from the API at once and from cached reader pages within the limit described above. Draft-only/nonexistent slugs return the same public 404. Only unpublished articles may be deleted. Relations referenced by either a draft or a snapshot remain protected from deletion.
 
 ## Rich-block API (body schema version 1)
 

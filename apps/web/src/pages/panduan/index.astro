@@ -2,10 +2,11 @@
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import ArticleCard from '../../components/ArticleCard.astro';
 import ErrorState from '../../components/ErrorState.astro';
-import { articles, categories, ContentError } from '../../lib/server/api';
+import { contentApi, ContentError } from '../../lib/server/api';
 import type { Category, PublicArticleCard } from '../../lib/server/contracts';
 import { listingUrl } from '../../lib/urls';
 
+const { articles, categories } = contentApi();
 let categoryList: Category[] = [];
 let categoryError = false;
 try {
@@ -47,7 +48,8 @@ if (!invalidQuery && !categoryError) {
 
 const activeCategory = categoryParam ? categoryList.find(category => category.slug === categoryParam) : undefined;
 const status = invalidQuery || notFound ? 400 : serviceError ? 503 : 200;
-if (status !== 200) Astro.response.status = status;
+if (status === 200) Astro.locals.cacheable = true;
+else Astro.response.status = status;
 const prevUrl = page > 1 ? listingUrl(categoryParam || '', page - 1) : undefined;
 const nextUrl = meta.pageCount > page ? listingUrl(categoryParam || '', page + 1) : undefined;
 ---

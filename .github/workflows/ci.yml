@@ -17,7 +17,7 @@ env:
 
 jobs:
   frontend:
-    name: Frontend typecheck + build (web, admin)
+    name: Frontend typecheck, test and build (web, admin)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +36,9 @@ jobs:
 
       - name: Typecheck (astro check + tsc -b)
         run: pnpm check
+
+      - name: Test (web)
+        run: pnpm test:web
 
       - name: Build (astro build + vite build)
         run: pnpm build

@@ -1,9 +1,10 @@
 import { defineMiddleware } from 'astro:middleware';
+import { applyCachePolicy } from './lib/server/cache';
 import { indexable } from './lib/server/seo';
 
-export const onRequest = defineMiddleware(async (_context, next) => {
+export const onRequest = defineMiddleware(async (context, next) => {
   const response = await next();
-  response.headers.set('Cache-Control', 'no-store');
+  applyCachePolicy(response, context.locals.cacheable === true);
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('X-Frame-Options', 'DENY');

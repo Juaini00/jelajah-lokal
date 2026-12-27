@@ -1,12 +1,13 @@
 import type { APIRoute } from 'astro';
-import { sitemapEntries } from '../lib/server/api';
+import { contentApi } from '../lib/server/api';
 import { canonical, xml } from '../lib/server/seo';
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ locals }) => {
   const staticPaths = ['/', '/panduan', '/tentang'];
   let entries: { slug: string; updatedAt: string }[] = [];
   try {
-    entries = (await sitemapEntries()).data;
+    entries = (await contentApi().sitemapEntries()).data;
+    locals.cacheable = true;
   } catch {
     entries = [];
   }

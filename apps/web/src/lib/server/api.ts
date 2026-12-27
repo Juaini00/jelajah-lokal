@@ -1,10 +1,23 @@
 import type { ArticleList, Categories, PublicArticleDetail, SitemapEntries } from './contracts';
 
 export class ContentError extends Error {
-  constructor(public readonly status: number, public readonly code: string) {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) {
     super('Published content is unavailable');
+    this.status = status;
+    this.code = code;
   }
 }
+
+/** Total time one page may spend on the API, retries and sequential requests included. */
+const PAGE_BUDGET_MS = 8000;
+const MAX_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 150;
+const RETRY_JITTER_MS = 150;
+/** Do not start a retry that has too little time left to be useful. */
+const MIN_ATTEMPT_MS = 500;
+const RETRY_STATUSES = [502, 503, 504];
 
 function apiOrigin(): URL {
   const origin = new URL(process.env.API_URL || 'http://127.0.0.1:8000');
@@ -14,29 +27,63 @@ function apiOrigin(): URL {
   return origin;
 }
 
-async function request<T>(path: string, valid: (value: unknown) => boolean): Promise<T> {
-  const started = Date.now();
+function requestSettings(): { origin: URL; token: string; timeout: number } {
+  const token = process.env.API_CONTENT_TOKEN;
+  const timeout = Number(process.env.API_REQUEST_TIMEOUT_MS || 5000);
+  if (!token || !Number.isInteger(timeout) || timeout < 1 || timeout > 5000) throw new ContentError(503, 'CONTENT_CONFIGURATION');
+  return { origin: apiOrigin(), token, timeout };
+}
+
+function log(level: 'warn' | 'error', event: string, fields: Record<string, unknown>): void {
+  console[level](JSON.stringify({ timestamp: new Date().toISOString(), level, component: 'web', event, ...fields }));
+}
+
+async function attemptRequest(path: string, valid: (value: unknown) => boolean, deadline: number): Promise<{ value: unknown } | { failure: ContentError; retryable: boolean }> {
+  let settings;
   try {
-    const token = process.env.API_CONTENT_TOKEN;
-    if (!token) throw new ContentError(503, 'CONTENT_CONFIGURATION');
-    const timeout = Number(process.env.API_REQUEST_TIMEOUT_MS || 5000);
-    if (!Number.isInteger(timeout) || timeout < 1 || timeout > 5000) throw new ContentError(503, 'CONTENT_CONFIGURATION');
-    const response = await fetch(new URL(path, apiOrigin()), {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeout),
+    settings = requestSettings();
+  } catch {
+    return { failure: new ContentError(503, 'CONTENT_CONFIGURATION'), retryable: false };
+  }
+  const remaining = deadline - Date.now();
+  if (remaining < 1) return { failure: new ContentError(503, 'CONTENT_TIMEOUT'), retryable: false };
+  try {
+    const response = await fetch(new URL(path, settings.origin), {
+      headers: { Authorization: `Bearer ${settings.token}`, Accept: 'application/json' },
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(Math.min(settings.timeout, remaining)),
     });
     if (!response.ok) {
       let code = 'CONTENT_UNAVAILABLE';
       try { const envelope = await response.json(); if (typeof envelope?.error?.code === 'string') code = envelope.error.code; } catch { /* Non-JSON upstream failure remains a service error. */ }
-      throw new ContentError(response.status === 404 ? 404 : response.status === 400 ? 400 : 503, code);
+      const status = response.status === 404 || response.status === 400 ? response.status : 503;
+      return { failure: new ContentError(status, code), retryable: RETRY_STATUSES.includes(response.status) };
     }
-    const value: unknown = await response.json();
-    if (!valid(value)) throw new ContentError(503, 'CONTENT_INVALID_RESPONSE');
-    return value as T;
+    const text = await response.text();
+    try {
+      const value: unknown = JSON.parse(text);
+      if (valid(value)) return { value };
+    } catch { /* Reported below as an invalid response. */ }
+    return { failure: new ContentError(503, 'CONTENT_INVALID_RESPONSE'), retryable: false };
   } catch (error) {
-    const failure = error instanceof ContentError ? error : new ContentError(503, 'CONTENT_UNAVAILABLE');
-    console.error(JSON.stringify({ timestamp: new Date().toISOString(), level: 'error', component: 'web', event: 'cms.fetch.failed', correlationId: crypto.randomUUID(), durationMs: Date.now() - started, errorCode: failure.code }));
-    throw failure;
+    const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
+    return { failure: new ContentError(503, timedOut ? 'CONTENT_TIMEOUT' : 'CONTENT_UNAVAILABLE'), retryable: true };
+  }
+}
+
+async function request<T>(path: string, valid: (value: unknown) => boolean, deadline: number): Promise<T> {
+  const correlationId = crypto.randomUUID();
+  for (let attempt = 1; ; attempt++) {
+    const started = Date.now();
+    const result = await attemptRequest(path, valid, deadline);
+    if ('value' in result) {
+      if (attempt > 1) log('warn', 'cms.fetch.recovered', { correlationId, attempt, durationMs: Date.now() - started });
+      return result.value as T;
+    }
+    const delay = RETRY_DELAY_MS + Math.random() * RETRY_JITTER_MS;
+    const willRetry = result.retryable && attempt < MAX_ATTEMPTS && deadline - Date.now() - delay >= MIN_ATTEMPT_MS;
+    log(willRetry ? 'warn' : 'error', 'cms.fetch.failed', { correlationId, attempt, willRetry, durationMs: Date.now() - started, errorCode: result.failure.code });
+    if (!willRetry) throw result.failure;
+    await new Promise(resolve => setTimeout(resolve, delay));
   }
 }
 
@@ -52,22 +99,35 @@ function cover(value: unknown): boolean {
 function card(value: unknown): boolean {
   return record(value) && string(value.documentId) && slug(value.slug) && string(value.title) && string(value.excerpt) && record(value.category) && string(value.category.name) && slug(value.category.slug) && record(value.author) && string(value.author.name) && slug(value.author.slug) && cover(value.cover) && date(value.publishedAt) && integer(value.readingTimeMinutes) && typeof value.featured === 'boolean';
 }
-export function articles(query: { page?: number; pageSize?: number; category?: string; featured?: boolean } = {}): Promise<ArticleList> {
-  const params = new URLSearchParams({ page: String(query.page || 1), pageSize: String(query.pageSize || 9) });
-  if (query.category) params.set('category', query.category);
-  if (query.featured !== undefined) params.set('featured', String(query.featured));
-  return request(`/api/public/articles?${params}`, value => record(value) && Array.isArray(value.data) && value.data.every(card) && record(value.meta) && ['page', 'pageSize', 'pageCount', 'total'].every(key => integer(value.meta && (value.meta as RecordValue)[key])));
+export interface ContentApi {
+  articles(query?: { page?: number; pageSize?: number; category?: string; featured?: boolean }): Promise<ArticleList>;
+  categories(): Promise<Categories>;
+  article(slug: string): Promise<{ data: PublicArticleDetail }>;
+  sitemapEntries(): Promise<SitemapEntries>;
 }
-export function categories(): Promise<Categories> {
-  return request('/api/public/categories', value => record(value) && Array.isArray(value.data) && value.data.every(item => record(item) && string(item.name) && slug(item.slug) && string(item.description)));
-}
-export function article(articleSlug: string): Promise<{ data: PublicArticleDetail }> {
-  return request(`/api/public/articles/${encodeURIComponent(articleSlug)}`, value => {
-    if (!record(value) || !record(value.data) || !card(value.data)) return false;
-    const data = value.data;
-    return Array.isArray(data.body) && string(data.metaDescription) && Array.isArray(data.tags) && data.tags.every(string) && Array.isArray(data.sourceLinks) && data.sourceLinks.every(item => record(item) && string(item.label) && string(item.url) && (item.accessedAt === null || date(item.accessedAt))) && (data.informationCheckedAt === null || date(data.informationCheckedAt)) && ['coverCaption', 'imageCredit', 'imageSourceUrl', 'regionLabel'].every(key => string(data[key])) && date(data.updatedAt);
-  });
-}
-export function sitemapEntries(): Promise<SitemapEntries> {
-  return request('/api/public/sitemap-entries', value => record(value) && Array.isArray(value.data) && value.data.every(item => record(item) && slug(item.slug) && date(item.updatedAt)));
+
+/** Create one per page render: every call made through it shares a single time budget. */
+export function contentApi(budgetMs = PAGE_BUDGET_MS): ContentApi {
+  const deadline = Date.now() + budgetMs;
+  return {
+    articles(query = {}) {
+      const params = new URLSearchParams({ page: String(query.page || 1), pageSize: String(query.pageSize || 9) });
+      if (query.category) params.set('category', query.category);
+      if (query.featured !== undefined) params.set('featured', String(query.featured));
+      return request(`/api/public/articles?${params}`, value => record(value) && Array.isArray(value.data) && value.data.every(card) && record(value.meta) && ['page', 'pageSize', 'pageCount', 'total'].every(key => integer(value.meta && (value.meta as RecordValue)[key])), deadline);
+    },
+    categories() {
+      return request('/api/public/categories', value => record(value) && Array.isArray(value.data) && value.data.every(item => record(item) && string(item.name) && slug(item.slug) && string(item.description)), deadline);
+    },
+    article(articleSlug) {
+      return request(`/api/public/articles/${encodeURIComponent(articleSlug)}`, value => {
+        if (!record(value) || !record(value.data) || !card(value.data)) return false;
+        const data = value.data;
+        return Array.isArray(data.body) && string(data.metaDescription) && Array.isArray(data.tags) && data.tags.every(string) && Array.isArray(data.sourceLinks) && data.sourceLinks.every(item => record(item) && string(item.label) && string(item.url) && (item.accessedAt === null || date(item.accessedAt))) && (data.informationCheckedAt === null || date(data.informationCheckedAt)) && ['coverCaption', 'imageCredit', 'imageSourceUrl', 'regionLabel'].every(key => string(data[key])) && date(data.updatedAt);
+      }, deadline);
+    },
+    sitemapEntries() {
+      return request('/api/public/sitemap-entries', value => record(value) && Array.isArray(value.data) && value.data.every(item => record(item) && slug(item.slug) && date(item.updatedAt)), deadline);
+    },
+  };
 }

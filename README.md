@@ -122,6 +122,7 @@ In production, the admin build is served by FastAPI itself under `/admin/` so co
 ```bash
 pnpm build     # astro build (web) + tsc -b && vite build (admin)
 pnpm check     # astro check (web) + tsc -b (admin)
+pnpm test:web  # API retry and cache policy tests (node --test)
 ```
 
 Backend has no separate "build" step; `ruff` lint and `pytest` serve as its checks (see below).
@@ -151,7 +152,7 @@ With a running API instance (see §7 above), from the repo root:
 pnpm api:acceptance   # cd tests/bruno && bru run --env local
 ```
 
-The Bruno collection and its `local`/CI environments live under `tests/bruno/` (owned by acceptance testing) and exercise the routes frozen in `contracts/implementation.md`, including auth, CSRF, media, editorial, and MCP boundaries. Required secrets (`API_CONTENT_TOKEN`, `MCP_API_KEY`, `JELAJAH_TEST_ADMIN_USERNAME`/`PASSWORD`, `JELAJAH_TEST_EDITOR_USERNAME`/`PASSWORD`) must be exported in the shell first and must match a *freshly bootstrapped* admin/editor pair and a backend instance started against an isolated test database — running against the development database will show unrelated failures from prior state (stale quota, pre-existing drafts), not a script defect. CI (`.github/workflows/ci.yml`) starts the API via `uv run --directory apps/api python -m scripts.run_test_harness` instead of `uvicorn app.main:app` — this swaps in a deterministic fake Gemini client (`app/testing.py`) for the REST editorial generate/apply routes only, so CI gets real, repeatable AI-assistant coverage (including quota-exhaustion and concurrent-lease scenarios against the real database logic) without calling the actual Gemini API. The MCP server's `generate_metadata` tool always calls the real Gemini client regardless of which app module is served, so MCP generate/apply acceptance is not deterministic under this harness.
+The Bruno collection and its `local`/CI environments live under `tests/bruno/` (owned by acceptance testing) and exercise the routes frozen in `contracts/implementation.md`, including auth, CSRF, media, editorial, and MCP boundaries. Required secrets (`API_CONTENT_TOKEN`, `MCP_API_KEY`, `JELAJAH_TEST_ADMIN_USERNAME`/`PASSWORD`, `JELAJAH_TEST_EDITOR_USERNAME`/`PASSWORD`) must be exported in the shell first and must match a *freshly bootstrapped* admin/editor pair and a backend instance started against an isolated test database — running against the development database will show unrelated failures from prior state (stale quota, pre-existing drafts), not a script defect. CI (`.github/workflows/ci.yml`) starts the API via `uv run --directory apps/api python -m scripts.run_test_harness` instead of `uvicorn app.main:app` — this swaps in a local stand-in for Cloudinary uploads and a deterministic fake Gemini client (`app/testing.py`) for the REST editorial generate/apply routes only, so CI gets real, repeatable AI-assistant coverage (including quota-exhaustion and concurrent-lease scenarios against the real database logic) without calling the actual Gemini API. The MCP server's `generate_metadata` tool always calls the real Gemini client regardless of which app module is served, so MCP generate/apply acceptance is not deterministic under this harness.
 
 ## Security notes
 
