@@ -9,6 +9,7 @@ const POLICY = [
   "font-src 'self'",
   "connect-src 'self'",
   "img-src 'self' data: https://res.cloudinary.com",
+  "media-src 'self'",
   "form-action 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",

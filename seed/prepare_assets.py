@@ -8,7 +8,6 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
-from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID, uuid5
@@ -39,18 +38,6 @@ class PreparationError(Exception):
     """A safe error whose text never contains provider responses or credentials."""
 
 
-class FrameImages(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.urls: list[str] = []
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "img":
-            src = dict(attrs).get("src", "")
-            if urlparse(src).hostname == "images.pexels.com":
-                self.urls.append(src)
-
-
 def configure_credentials(env_file: Path) -> None:
     # The legacy spelling is accepted here only for the owner's private input.
     # Application runtime configuration exclusively uses CLOUDINARY_API_SECRET.
@@ -67,15 +54,7 @@ def configure_credentials(env_file: Path) -> None:
 
 
 def approved_urls() -> dict[str, str]:
-    parser = FrameImages()
-    parser.feed((ROOT / "docs/designs/xP9-xjjjSU.html").read_text(encoding="utf-8"))
-    urls = {}
-    for photo_id, *_ in SOURCES:
-        matches = [url for url in parser.urls if urlparse(url).path == f"/photos/{photo_id}/pexels-photo-{photo_id}.jpeg"]
-        if not matches:
-            raise PreparationError(f"Approved frame image missing for photo {photo_id}.")
-        urls[photo_id] = matches[0]
-    return urls
+    return {photo_id: f"https://images.pexels.com/photos/{photo_id}/pexels-photo-{photo_id}.jpeg?auto=compress&cs=tinysrgb&h=650&w=940" for photo_id, *_ in SOURCES}
 
 
 def download_image(session: requests.Session, url: str, expected_host: str) -> tuple[bytes, str, int, int, str]:

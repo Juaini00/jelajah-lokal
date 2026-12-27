@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { contentApi } from '../lib/server/api';
 import { canonical, xml } from '../lib/server/seo';
 
-const STATIC_PATHS = ['/', '/panduan', '/tentang'];
+const STATIC_PATHS = ['/', '/panduan', '/tentang', '/cara-dibuat', '/en/how-it-works'];
 
 export const GET: APIRoute = async ({ locals }) => {
   let entries;

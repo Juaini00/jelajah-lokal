@@ -1,5 +1,5 @@
 // Bound to contracts/implementation.md. Replace these aliases with generated
-// contracts/api.d.ts components when the coordinator exports the OpenAPI schema.
+// contracts/api.d.ts components from the exported OpenAPI schema.
 export type TextInline = { type: 'text'; text: string; bold?: boolean; italic?: boolean };
 export type Inline = TextInline | { type: 'link'; url: string; children: TextInline[] };
 export type Cover = { url: string; alt: string; width: number; height: number };

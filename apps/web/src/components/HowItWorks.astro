@@ -1,0 +1,118 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import FlowDiagram from './FlowDiagram.astro';
+import MetadataDemo from './MetadataDemo.astro';
+import { demoVideo } from '../lib/demo-video';
+import { HOW_IT_WORKS, PERFORMANCE_URL, VERIFICATION_URL, type Lang } from '../lib/how-it-works';
+import { GITHUB_URL, LINKEDIN_URL, MAKER, SOURCE_URL } from '../lib/maker';
+import { canonical, personData } from '../lib/server/seo';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = HOW_IT_WORKS[lang];
+const paths = { id: '/cara-dibuat', en: '/en/how-it-works' };
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    personData(),
+    { '@type': 'WebPage', '@id': canonical(paths[lang]), url: canonical(paths[lang]), name: t.title, description: t.description, inLanguage: lang, about: { '@id': personData()['@id'] } },
+  ],
+};
+---
+<SiteLayout title={t.title} description={t.description} path={paths[lang]} lang={lang} translations={paths} structuredData={structuredData}>
+  <section class="about-intro how-intro">
+    <div class="intro-top"><span class="eyebrow">{t.eyebrow}</span><a class="textlink" href={t.switchTo.href} hreflang={t.switchTo.lang} lang={t.switchTo.lang}>{t.switchTo.label}</a></div>
+    <h1>{t.heading}</h1>
+    <p>{t.lead}</p>
+    <p class="how-by">{t.madeBy} <strong>{MAKER}</strong>, {t.role}. <a href={GITHUB_URL} rel="me">GitHub</a> · <a href={LINKEDIN_URL} rel="me">LinkedIn</a> · <a href={SOURCE_URL}>{t.source}</a></p>
+    <ul class="how-facts">{t.facts.map(fact => <li><strong>{fact.value}</strong><span>{fact.label}</span></li>)}</ul>
+  </section>
+
+  <section class="how-section">
+    <div><span class="eyebrow">{t.problem.eyebrow}</span><h2>{t.problem.heading}</h2></div>
+    <div class="how-body">{t.problem.body.map(text => <p>{text}</p>)}</div>
+  </section>
+
+  <section class="how-section">
+    <div><span class="eyebrow">{t.demo.eyebrow}</span><h2>{t.demo.heading}</h2></div>
+    <div class="how-body"><p>{t.demo.body}</p><MetadataDemo text={t.demo} /></div>
+  </section>
+
+  {demoVideo && (
+    <section class="how-section">
+      <div><h2>{t.video.heading}</h2></div>
+      <div class="how-body"><video class="how-video" controls preload="metadata" playsinline aria-label={t.video.label} src={demoVideo.src}>
+        <track kind="captions" srclang="id" label="Indonesia" src={demoVideo.captions.id} default={lang === 'id'} />
+        <track kind="captions" srclang="en" label="English" src={demoVideo.captions.en} default={lang === 'en'} />
+      </video></div>
+    </section>
+  )}
+
+  <section class="how-section">
+    <div><span class="eyebrow">{t.flow.eyebrow}</span><h2>{t.flow.heading}</h2></div>
+    <div class="how-body">
+      <p>{t.flow.body}</p>
+      <FlowDiagram labels={t.flow.labels} alt={t.flow.alt} />
+      <ol class="how-steps">{t.flow.steps.map(step => <li>{step}</li>)}</ol>
+      <details class="how-details"><summary>{t.details}</summary><ul>{t.flow.details.map(item => <li>{item}</li>)}</ul></details>
+    </div>
+  </section>
+
+  <section class="how-section">
+    <div><span class="eyebrow">{t.decisions.eyebrow}</span><h2>{t.decisions.heading}</h2></div>
+    <div class="how-body">
+      {t.decisions.items.map((item, index) => (
+        <div class="principle"><span class="number">0{index + 1}</span><div><h3>{item.title}</h3><p>{item.text}</p><p class="how-why">{item.why}</p><details class="how-details"><summary>{t.details}<span class="visually-hidden">: {item.title}</span></summary><p>{item.detail}</p></details></div></div>
+      ))}
+    </div>
+  </section>
+
+  <section class="how-section">
+    <div><span class="eyebrow">{t.bugs.eyebrow}</span><h2>{t.bugs.heading}</h2></div>
+    <div class="how-body">
+      <p>{t.bugs.intro}</p>
+      {t.bugs.items.map(bug => (
+        <div class="how-bug"><h3>{bug.title}</h3><dl>
+          <dt>{t.bugs.labels.symptom}</dt><dd>{bug.symptom}</dd>
+          <dt>{t.bugs.labels.cause}</dt><dd>{bug.cause}</dd>
+          <dt>{t.bugs.labels.fix}</dt><dd>{bug.fix}</dd>
+          <dt>{t.bugs.labels.test}</dt><dd>{bug.test}{bug.links.map(link => <a class="how-file" href={link.href}>{link.label}</a>)}</dd>
+        </dl></div>
+      ))}
+      <a class="textlink" href={VERIFICATION_URL}>{t.bugs.more} <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="how-section">
+    <div><span class="eyebrow">{t.numbers.eyebrow}</span><h2>{t.numbers.heading}</h2></div>
+    <div class="how-body">
+      <p>{t.numbers.intro}</p>
+      <table class="how-table">
+        <thead><tr>{t.numbers.columns.map(column => <th scope="col">{column}</th>)}</tr></thead>
+        <tbody>{t.numbers.rows.map(([name, before, after]) => <tr><th scope="row">{name}</th><td>{before}</td><td>{after}</td></tr>)}</tbody>
+      </table>
+      <ul class="how-facts how-counts">{t.numbers.counts.map(count => <li><strong>{count.value}</strong><span>{count.label}</span></li>)}</ul>
+      <p class="how-note">{t.numbers.note}</p>
+      <a class="textlink" href={PERFORMANCE_URL}>{t.numbers.link} <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="how-section">
+    <div><span class="eyebrow">{t.limits.eyebrow}</span><h2>{t.limits.heading}</h2></div>
+    <div class="how-body how-columns">
+      <div><h3>{t.limits.missingTitle}</h3><ul class="how-list">{t.limits.missing.map(item => <li>{item}</li>)}</ul></div>
+      <div><h3>{t.limits.nextTitle}</h3><ul class="how-list">{t.limits.next.map(item => <li>{item}</li>)}</ul></div>
+    </div>
+  </section>
+
+  <section class="how-section" id="maker">
+    <div><span class="eyebrow">{t.maker.eyebrow}</span><h2>{t.maker.heading}</h2></div>
+    <div class="how-body">
+      <p>{t.maker.body}</p>
+      <ul class="link-row">
+        <li><a class="button" href={SOURCE_URL}>{t.maker.code} <span aria-hidden="true">→</span></a></li>
+        <li><a class="button secondary" href={GITHUB_URL} rel="me">GitHub</a></li>
+        <li><a class="button secondary" href={LINKEDIN_URL} rel="me">LinkedIn</a></li>
+      </ul>
+    </div>
+  </section>
+</SiteLayout>

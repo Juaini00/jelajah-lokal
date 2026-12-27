@@ -1,6 +1,6 @@
 # Operations
 
-Runbooks for day-to-day operation of Jelajah Lokal: backup/restore, migration rollback, logging, and kill-switches. These procedures assume the environment variables and script paths in `README.md` and `.env.example`. Treat every command here as something to actually run and observe before claiming it works in `docs/verification.md` — this document describes the procedure, not a completed verification.
+Runbooks for day-to-day operation of Jelajah Lokal: backup/restore, migration rollback, logging, and kill-switches. Environment variables are listed in `.env.example`, hosts in `docs/deployment.md`. Unless a section says it was tested, it describes a procedure, not a result.
 
 ## Backup
 
@@ -100,7 +100,10 @@ If a migration is not safely reversible (e.g. a destructive column drop), the co
 
 ## Deployment rollback
 
-FastAPI Cloud and static frontend hosts generally support redeploying a previous build/release rather than reverting source and rebuilding. Until a hosting target is chosen and an account is authenticated (see `docs/deployment.md`), the concrete rollback command cannot be stated truthfully; record the actual provider rollback command here once deployment is live.
+Not rehearsed yet; both paths rebuild from a known commit.
+
+- **Reader site (Vercel):** choose Instant Rollback on the production deployment ([Vercel docs](https://vercel.com/docs/instant-rollback)); the Hobby plan offers only the previous one, and later pushes stay offline until you promote a deployment again. Or revert the commit on `main`, which redeploys.
+- **API and editor (FastAPI Cloud):** check out the last good commit, build the admin, and deploy again as in "Redeploy" in `docs/deployment.md`. Leave the database at the newer migration unless that migration says otherwise; 0002 is compatible with the previous release.
 
 ## Logging
 
@@ -156,7 +159,11 @@ Nothing schedules it today. It has only been run against local PostgreSQL.
 
 Use `/readyz`, not `/healthz`, for deployment readiness gates and load-balancer health checks that should fail over on database outage.
 
-## Open items for this document
+## Demo video
 
-- Production deployment rollback command: pending a chosen, authenticated FastAPI Cloud (and Astro host) account — see `docs/deployment.md`.
-- Exact Neon connection string format and any provider-specific backup/PITR console steps: pending Neon project provisioning (no production connection strings are configured yet per `docs/implementation-status.md`).
+`/cara-dibuat` and `/en/how-it-works` show a video as soon as these three files exist in `apps/web/src/assets/demo/`, and nothing before that:
+
+- `how-it-works.mp4`: 60 to 90 seconds, H.264, 1280 × 720, ideally under 15 MB because it is stored in Git.
+- `how-it-works.id.vtt` and `how-it-works.en.vtt`: captions in WebVTT format.
+
+Record with a local copy (`pnpm local:dev`), never with the production editor, and check that no key, address or private draft is visible.

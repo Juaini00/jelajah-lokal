@@ -117,7 +117,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/jelajah_ci
       ENVIRONMENT: test
-      # Deterministic AI coverage: BackendProduct3's app/testing.py build_test_app()
+      # Deterministic AI coverage: app/testing.py build_test_app()
       # dependency-overrides only the Gemini HTTP client (FakeGeminiClient) behind
       # scripts.run_test_harness below. AI_ENABLED/GEMINI_MODEL/GEMINI_API_KEY must
       # still be set and non-empty for editorial routes to be reachable at all;
@@ -125,7 +125,7 @@ jobs:
       # any real provider because the client itself is swapped. Quota/lease/cache
       # logic runs unmodified against the real isolated Postgres service above, so
       # daily-limit and concurrent-lease scenarios are genuinely deterministic.
-      # Caveat (per BackendProduct3): the MCP server's generate_metadata tool always
+      # Caveat: the MCP server's generate_metadata tool always
       # uses the real Gemini client regardless of which app module is served here —
       # do not route MCP generate_metadata acceptance checks through this harness
       # expecting deterministic output.

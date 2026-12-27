@@ -4,7 +4,7 @@
 
 Jelajah Lokal is an Indonesian editorial travel-guide application: Astro SSR for readers, React for the private editor, FastAPI for content/authentication/editorial/MCP, PostgreSQL for persistence, Cloudinary for raster media, and the official Google Gemini SDK for metadata suggestions. There is no Strapi runtime, reader chatbot, public registration, autonomous publication, or paid-provider fallback.
 
-The owner's updated FastAPI architecture in PRD sections 9 and 29.1 and `IMPLEMENTATION_PROMPT.md` supersedes historical Strapi terminology. `contracts/implementation.md` freezes the API/body/authentication boundary. Generated `contracts/api.d.ts` comes from the backend OpenAPI document; it is not an independent schema. Engineering documents are English; application copy is Indonesian. Actual execution evidence belongs in `verification.md`, not in architectural claims.
+The owner's updated FastAPI architecture in PRD sections 9 and 29.1 supersedes historical Strapi terminology. `contracts/implementation.md` freezes the API/body/authentication boundary. Generated `contracts/api.d.ts` comes from the backend OpenAPI document; it is not an independent schema. Engineering documents are English; application copy is Indonesian. Actual execution evidence belongs in `verification.md`, not in architectural claims.
 
 ## Concrete legacy-to-FastAPI mapping
 

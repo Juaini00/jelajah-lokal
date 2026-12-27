@@ -32,17 +32,29 @@ async def bootstrap(username: str, role: str, password: str) -> None:
     print(f'Created {role} principal "{username}".')
 
 
+async def exists(username: str) -> bool:
+    async with Session() as db:
+        return await db.scalar(select(Principal.id).where(Principal.username == username)) is not None
+
+
+async def run(args: argparse.Namespace) -> None:
+    if args.if_missing and await exists(args.username):
+        print(f'Principal "{args.username}" already exists; nothing to do.')
+        return
+    password = args.password or getpass.getpass('Password: ')
+    if len(password) < 12:
+        print('Password must be at least 12 characters.', file=sys.stderr)
+        raise SystemExit(1)
+    await bootstrap(args.username, args.role, password)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description='Create an initial admin/editor principal.')
     parser.add_argument('--username', required=True)
     parser.add_argument('--role', required=True, choices=['admin', 'editor'])
     parser.add_argument('--password', default=None, help='Omit to be prompted securely.')
-    args = parser.parse_args()
-    password = args.password or getpass.getpass('Password: ')
-    if len(password) < 12:
-        print('Password must be at least 12 characters.', file=sys.stderr)
-        raise SystemExit(1)
-    asyncio.run(bootstrap(args.username, args.role, password))
+    parser.add_argument('--if-missing', action='store_true', help='Succeed without changes when the username exists.')
+    asyncio.run(run(parser.parse_args()))
 
 
 if __name__ == '__main__':

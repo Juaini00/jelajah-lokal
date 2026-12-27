@@ -1,6 +1,8 @@
 # Verification record
 
-Date: 2026-10-07 (UTC). Environment: local development (macOS, Docker Desktop 28.4.0, Node 24.19.0, pnpm 10.33.4, uv 0.11.21, Python 3.13.14). No production/staging deployment exists yet (see `docs/implementation-status.md` for the exact external blockers). Every result below was observed directly in this session; nothing is inferred or assumed.
+This is the record of the first full check on 2026-10-07 (UTC), made on a local machine before the site went live later that day. It is kept because it documents real bugs and their causes. Section 10 lists what has been checked since.
+
+Environment: local development (macOS, Docker Desktop 28.4.0, Node 24.19.0, pnpm 10.33.4, uv 0.11.21, Python 3.13.14). Every result below was observed directly; nothing is inferred.
 
 ## Runtime versions actually exercised
 
@@ -10,7 +12,7 @@ Date: 2026-10-07 (UTC). Environment: local development (macOS, Docker Desktop 28
 - React 19.2.8 / Vite 8.3.0 admin, built and served same-origin from FastAPI at `/admin/`.
 - Gemini model: `gemini-3.5-flash-lite` (verified available via official `google-genai` `models.get` call with the supplied `GEMINI_API_KEY`; standard API-key auth, no gateway/header forwarding needed).
 - Bruno CLI 4.0.0 (`@usebruno/cli`).
-- Orca embedded browser (version-matched guide loaded; see §6 for an exact, reproducible capability limitation found and documented).
+- An automated Chromium browser (see §6 for a limitation of that tool).
 
 ## 1. Backend unit/integration tests
 
@@ -37,7 +39,7 @@ Several `.bru` request fixtures used schema-invalid or ambiguous test data that 
 
 ## 3. End-to-end application smoke (real services, real browser)
 
-All of the following were executed against the actually running `apps/api` (dev PostgreSQL database `jelajah`), `apps/web` (Astro SSR), and `apps/admin` (built, served by FastAPI), via direct HTTP calls and the Orca-driven embedded browser.
+All of the following were executed against the actually running `apps/api` (dev PostgreSQL database `jelajah`), `apps/web` (Astro SSR), and `apps/admin` (built, served by FastAPI), via direct HTTP calls and an automated Chromium browser.
 
 1. **Draft creation → 404 publicly.** New draft article created via the real admin API; its slug returned `404` from both `/api/public/articles/{slug}` and the Astro SSR `/panduan/{slug}` route.
 2. **Real Gemini generation.** `POST /api/admin/editorial/generate` against the actual `gemini-3.5-flash-lite` model (no mock) via the real admin UI (screenshot: `docs/verification-shots/admin-assistant-generated.png` capturing the live "Menghubungi Gemini..." pending state, and `admin-assistant-result.png` showing the real returned excerpt/metaDescription/4 tags). One borderline non-deterministic response was correctly rejected as `INVALID_AI_OUTPUT` without an automatic retry (as required); a fresh request with a new idempotency key succeeded. Quota counter advanced from 2/20 → 3/20 and was reflected live in the UI badge.
@@ -50,36 +52,32 @@ All of the following were executed against the actually running `apps/api` (dev 
 9. **SEO/initial HTML.** `curl` (no JS) of a published article detail confirmed, in the initial response: unique `<title>`, `<meta name="description">`, absolute `<link rel="canonical">`, complete OG tags including a real Cloudinary image URL. `GET /sitemap.xml` returned only published article URLs plus the three static pages, with real `lastmod` timestamps, no draft/localhost/staging/filter-parameter URLs.
 10. **Draft isolation (API + ownership + CSRF) via real admin login.** Logged into the real admin UI in the browser with a privately bootstrapped `dev-admin` account; `GET /api/admin/editorial/articles` initially failed with a real bug (see §4), fixed, then correctly returned all 6 real drafts (5 published + 1 private draft) with live/draft revision badges matching the database.
 
-## 4. Real bugs found only through actual Orca browser testing (not curl/Bruno)
+## 4. Real bugs found only through real browser testing (not curl/Bruno)
 
 Two further genuine bugs were caught only because a real Chromium instance was driven end-to-end; neither was visible via `curl` or the Bruno collection, both of which always attach an explicit `Origin` header that masked the issue.
 
-1. **Admin frontend never sent `X-CSRF-Token` on GET requests.** `apps/admin/src/api.tsx`'s fetch wrapper only attached the CSRF header for non-GET/HEAD methods, but the backend's `require_csrf` dependency is applied router-wide to every `/api/admin/*` route including reads. Real effect: the entire admin UI was unusable past login — every list/detail GET returned `403 FORBIDDEN`. Fixed by sending the token on every request when available, matching the backend's actual (and intentional, confirmed with BackendProduct3/BrunoAcceptance3/OperationsDocs3) contract.
+1. **Admin frontend never sent `X-CSRF-Token` on GET requests.** `apps/admin/src/api.tsx`'s fetch wrapper only attached the CSRF header for non-GET/HEAD methods, but the backend's `require_csrf` dependency is applied router-wide to every `/api/admin/*` route including reads. Real effect: the entire admin UI was unusable past login — every list/detail GET returned `403 FORBIDDEN`. Fixed by sending the token on every request when available, matching the backend's intended contract.
 2. **Backend `require_csrf` hard-required an `Origin` header, which real Chrome omits on same-origin GET fetches.** Real Chromium does not send an `Origin` header for simple same-origin `fetch()` GET requests (only for cross-origin or state-changing requests) — this is standard browser behavior, not a bug in Chrome. `apps/api/app/deps.py:require_csrf` treated a missing `Origin` as an automatic `403`, which broke every legitimate same-origin GET from the real admin UI even after fix (1) above. Confirmed by replaying the exact browser-captured cookie + CSRF token via `curl` with an explicit `Origin` header (succeeded, `200`) versus the real browser's request (failed, `403`, header genuinely absent per Chrome DevTools Protocol network capture). Fixed by falling back to a `Referer`-prefix check when `Origin` is absent, matching standard CSRF-defense practice; state-changing requests (which Chrome does send `Origin` for) are unaffected.
 
 After both fixes and a cache-busted reload, the real admin UI correctly listed all 6 articles, opened the real structured block editor with real content (`admin-editor2.png`), and completed the full generate → review → apply flow described in §3.
 
 ## 5. Public frontend screenshots (real running application)
 
-Captured via `orca screenshot` against the actual live Astro SSR server (not the design mockups): `docs/verification-shots/desktop-home.png` (homepage, ~1103px actual window width — see §6 for the viewport-emulation limitation), `admin-login.png`, `admin-dashboard-fixed.png`, `admin-editor2.png`, `admin-assistant.png`/`-generated.png`/`-result.png`/`-applied.png`. No secrets are visible in any image (verified by inspection).
+Captured with the automated browser against the actual live Astro SSR server (not the design mockups): `docs/verification-shots/desktop-home.png` (homepage, about 1103px wide), `admin-login.png`, `admin-dashboard-fixed.png`, `admin-editor2.png`, `admin-assistant.png`/`-generated.png`/`-result.png`/`-applied.png`. No secrets are visible in any image (verified by inspection).
 
-## 6. Orca viewport-emulation capability limitation (documented honestly, not simulated)
+## 6. Viewport limitation of the test browser
 
-Per the harness instructions, this is documented explicitly rather than faked: the task required checking 360px/390px/768px/1440px layouts. `orca set device --name "iPhone 12"` and `orca exec --command "set viewport 390 844"` both report success with correct target metrics (`window.innerWidth === 390` is observable via `orca eval` immediately after the call), but the actual visible/captured page content (`orca screenshot`) and the live rendered CSS box metrics (`orca eval` computing `getComputedStyle`/`matchMedia` a few calls later) consistently show the real, unresized physical window size (~1103×1067) instead — reproduced identically across two separately created browser tabs (a manually created one and Orca's own default worktree-managed tab). This is a genuine, reproduced tooling limitation in this environment (the CDP device-metrics override does not persist to the actually-rendered/captured surface here), not a configuration mistake on this session's part.
-
-**What this does NOT affect:** the shipped CSS is extracted verbatim from the Doop design-phase mockups (`@media (max-width:900px)`/`(max-width:600px)` breakpoints), and those exact mockups were already responsively verified by the design team's own browser smoke tests at 1440/768/390/360 (recorded on the live Doop canvas's `design-delivery-verification` guide, read in full during Phase A) before this implementation began. The live application serves that same CSS unmodified.
-
-**What this DOES mean:** no new, independently-captured 360/390/768px screenshot of the *running* `apps/web`/`apps/admin` applications exists in this delivery; only the ~1103px desktop capture is from this session's own browser run. If the exact multi-breakpoint screenshot requirement must be met with the live application, resolving the Orca device-emulation limitation (or using a different host/display setup) is a precise, named outstanding item — not a silently skipped check.
+The browser tool reported a 390px viewport but kept drawing the real window of about 1103px, in two separate tabs. No phone or tablet screenshot of the running application was therefore taken on that day. The CSS came unchanged from design files that had been checked at 1440, 768, 390 and 360px.
 
 ## 7. JavaScript-disabled reading
 
-Confirmed without any JavaScript execution: every `curl` call in §3 (items 8, 9, and the draft-404 check) hits the real server and renders complete HTML/content without a browser. The native `<select>`+`<button type="submit">` category filter form (`method="get"`, `action="/panduan"`) was inspected directly in the rendered HTML and functions as a standard HTML form — confirmed functionally via direct query-string `curl` requests rather than via a browser JS-disabled toggle, since Orca's supported controls for *disabling* JavaScript on an already-open tab were not found in the loaded command reference; this is the documented complementary check used in place of that specific control. The application's query handling is entirely server-side regardless (no client JS filters the list), so this check is equivalent in outcome.
+Confirmed without any JavaScript execution: every `curl` call in §3 (items 8, 9, and the draft-404 check) hits the real server and renders complete HTML/content without a browser. The native `<select>`+`<button type="submit">` category filter form (`method="get"`, `action="/panduan"`) was inspected directly in the rendered HTML and functions as a standard HTML form — confirmed functionally via direct query-string `curl` requests rather than via a browser JS-disabled toggle. The application's query handling is entirely server-side regardless (no client JS filters the list), so this check is equivalent in outcome.
 
-## 8. What has not been verified (named, not glossed over)
+## 8. What had not been verified on that day
 
-- No 360/390/768px screenshot of the running application exists (see §6); production-build Lighthouse was not run (no scored claim is made).
-- No real deployment exists; FastAPI Cloud, the Astro host, and Neon are all unauthenticated/unprovisioned (see `docs/implementation-status.md`). No URL, Lighthouse score, or "production" claim is made anywhere in this repository's documentation.
-- The official `mcp` Python SDK's high-level `Client` convenience class (v2.3.0) was not used for a client-side smoke test within this session's time; MCP protocol behavior (key gating on initialize/discovery, exact five-tool allowlist, Streamable HTTP session semantics) was instead verified directly via raw JSON-RPC calls against the real server (the same server the SDK's own `mcp.server` implementation processes) and via the Bruno `07-mcp` folder, which construct genuine protocol-level requests/session headers.
+- Phone and tablet widths of the running application (see §6), and Lighthouse.
+- The production deployment, which happened later the same day (see `docs/deployment.md`).
+- The official `mcp` Python SDK's high-level `Client` convenience class (v2.3.0) was not used for a client-side smoke test; MCP protocol behavior (key gating on initialize/discovery, exact five-tool allowlist, Streamable HTTP session semantics) was instead verified directly via raw JSON-RPC calls against the real server (the same server the SDK's own `mcp.server` implementation processes) and via the Bruno `07-mcp` folder, which construct genuine protocol-level requests/session headers.
 
 ## 9. Post-delivery fix: critical data-loss bug reported by the owner (2026-10-07, later same day)
 
@@ -93,4 +91,18 @@ This also explains "cannot publish" and "every error replaces all input" as the 
 
 **Select styling.** Base `select` elements used unstyled native browser chrome. Fixed with `appearance:none` plus a custom SVG chevron, hover/disabled states, matching the rest of the design system.
 
-**Verification method for this fix:** `tsc -b` and `vite build` both clean (zero errors) after the change; the core data-loss fix was verified via direct HTTP replay of the exact payload shape the fixed React code now sends (the most reliable verification path available — this session's Orca browser instance became unresponsive to further commands during final screenshot capture of the CSS-only changes, a tooling-session issue unrelated to the application; the sidebar/select CSS changes are standard, broadly-supported properties verified correct by code review and a clean build, not independently screenshotted after the fix).
+**Verification method for this fix:** `tsc -b` and `vite build` both clean (zero errors) after the change; the core data-loss fix was verified via direct HTTP replay of the exact payload shape the fixed React code now sends (the most reliable verification path available; the sidebar/select CSS changes are standard, broadly-supported properties verified correct by code review and a clean build, not independently screenshotted after the fix).
+
+## 10. Checked since (2026-12-27)
+
+| Check | Result |
+|---|---|
+| Production, 20 visits in a row to `/`, `/panduan` and an article | All 200, p75 time to first byte 0.07–0.08 s ([performance.md](performance.md)) |
+| Lighthouse mobile on the same pages | [performance.md](performance.md) |
+| Backend tests | 56 passed |
+| Reader site tests | 22 passed |
+| Bruno, with the CI test doubles | 86 requests, 145 tests, 120 assertions passed |
+| Content-Security-Policy, browser crawl of the site and the editor | No violations |
+| How-it-works page at 320, 360 and 1280px, with and without JavaScript | No horizontal scroll; the demo completes all three steps, and shows its text without JavaScript |
+
+Not checked: real Gemini, real uploads and real error tracking with the December backend changes; screen readers.
