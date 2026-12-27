@@ -10,6 +10,8 @@ from app.services import auth
 
 router = APIRouter(prefix='/api/admin')
 
+DEVICE_COOKIE_DAYS = 180
+
 
 def _set_cookie(response: Response, settings: Settings, token: str) -> None:
     response.set_cookie(
@@ -23,10 +25,23 @@ def _set_cookie(response: Response, settings: Settings, token: str) -> None:
     )
 
 
+def _set_device_cookie(response: Response, settings: Settings, value: str) -> None:
+    response.set_cookie(
+        f'{settings.admin_cookie_name}_device',
+        value,
+        max_age=DEVICE_COOKIE_DAYS * 86400,
+        httponly=True,
+        secure=settings.admin_cookie_secure,
+        samesite='strict',
+        path='/api/admin/login',
+    )
+
+
 @router.post('/login', response_model=Data[SessionDTO])
 async def login(payload: LoginInput, request: Request, response: Response, db: AsyncSession = Depends(get_db), settings: Settings = Depends(get_settings)):
-    session_dto, token = await auth.login(db, settings, request.headers.get('origin'), payload)
+    session_dto, token = await auth.login(db, settings, request, payload, request.cookies.get(f'{settings.admin_cookie_name}_device'))
     _set_cookie(response, settings, token)
+    _set_device_cookie(response, settings, auth.new_device(settings, payload.username))
     return Data(data=session_dto)
 
 

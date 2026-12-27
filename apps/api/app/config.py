@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     admin_cookie_secure: bool = False
     admin_allowed_origins: list[str] = ['http://127.0.0.1:8000']
     cors_allowed_origins: list[str] = []
+    # Header the hosting proxy always overwrites with the visitor's address (Cloudflare: cf-connecting-ip). Leave empty
+    # when there is none: a header visitors can set themselves would let them dodge the per-address login limit.
+    client_ip_header: str = ''
     media_allowed_hosts: list[str] = ['res.cloudinary.com']
     gemini_model: str = ''
     gemini_api_key: SecretStr = SecretStr('')
@@ -49,6 +52,8 @@ class Settings(BaseSettings):
     cloudinary_api_secret: SecretStr = SecretStr('')
     cloudinary_cloud_name: str = ''
     cloudinary_folder: str = 'jelajah-lokal'
+    # Optional error tracking. Empty means off: nothing is initialised or sent.
+    sentry_dsn: SecretStr = SecretStr('')
 
     @model_validator(mode='after')
     def validate_environment(self):

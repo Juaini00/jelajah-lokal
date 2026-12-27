@@ -10,14 +10,41 @@ from starlette.exceptions import HTTPException
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import engine
 from app.errors import register_errors
 from app.mcp_server import build_mcp_app, mcp
+from app.observability import add_request_log, configure_error_tracking, configure_logging, count_queries
 from app.routers import admin_auth, admin_content, admin_editorial, public
 
 # Built by `pnpm --filter admin build` (vite outDir); lives inside apps/api so `fastapi deploy` uploads it.
 ADMIN_DIST = Path(__file__).resolve().parents[1] / 'admin_dist'
+
+
+SECURITY_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    # The admin's own GET requests may be checked by Referer, so same-origin requests must keep sending it.
+    'Referrer-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), geolocation=(), microphone=(), payment=(), usb=()',
+}
+API_POLICY = "default-src 'none'; frame-ancestors 'none'"
+
+
+def admin_policy(settings: Settings) -> str:
+    # blob: is the preview of a photo that has not been uploaded yet; data: is the select arrow in the stylesheet.
+    images = ' '.join(f'https://{host}' for host in settings.media_allowed_hosts)
+    return '; '.join((
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "font-src 'self'",
+        "connect-src 'self'",
+        f"img-src 'self' blob: data: {images}",
+        "form-action 'self'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+    ))
 
 
 class AdminStatic(StaticFiles):
@@ -37,6 +64,8 @@ class AdminStatic(StaticFiles):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging()
+    configure_error_tracking(settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -51,6 +80,10 @@ def create_app() -> FastAPI:
     if settings.cors_allowed_origins:
         app.add_middleware(CORSMiddleware, allow_origins=settings.cors_allowed_origins, allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
 
+    add_request_log(app)
+    admin_csp = admin_policy(settings)
+
+    # Added last, so it runs first: the log line needs the request ID.
     @app.middleware('http')
     async def request_context(request: Request, call_next):
         request.state.request_id = str(uuid4())
@@ -58,6 +91,12 @@ def create_app() -> FastAPI:
         if request.url.path.startswith(('/api', '/healthz', '/readyz', '/mcp')):
             response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Request-Id'] = request.state.request_id
+        response.headers.update(SECURITY_HEADERS)
+        if request.url.path.startswith('/admin'):
+            response.headers['Content-Security-Policy'] = admin_csp
+        elif app.docs_url is None or request.url.path != app.docs_url:
+            # The development-only API docs page loads its assets from a CDN.
+            response.headers['Content-Security-Policy'] = API_POLICY
         return response
 
     register_errors(app)
@@ -89,4 +128,5 @@ def create_app() -> FastAPI:
     return app
 
 
+count_queries(engine)
 app = create_app()

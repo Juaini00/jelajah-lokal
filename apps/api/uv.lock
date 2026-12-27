@@ -72,6 +72,7 @@ dependencies = [
     { name = "pillow" },
     { name = "pwdlib", extra = ["argon2"] },
     { name = "pydantic-settings" },
+    { name = "sentry-sdk" },
     { name = "sqlalchemy" },
 ]
 
@@ -95,6 +96,7 @@ requires-dist = [
     { name = "pillow", specifier = "==12.3.0" },
     { name = "pwdlib", extras = ["argon2"], specifier = "==0.3.1" },
     { name = "pydantic-settings", specifier = "==2.15.0" },
+    { name = "sentry-sdk", specifier = "==2.71.0" },
     { name = "sqlalchemy", specifier = "==2.1.3" },
 ]
 

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import Depends, Request
@@ -44,17 +45,24 @@ async def get_session_principal(request: Request, db: AsyncSession = Depends(get
     return principal
 
 
+def url_origin(url: str) -> str | None:
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    return f'{parts.scheme}://{parts.netloc}'
+
+
 async def require_csrf(request: Request, settings: Settings = Depends(get_settings), principal: Principal = Depends(get_session_principal)) -> Principal:
     origin = request.headers.get('origin')
-    allowed_origins = tuple(settings.admin_allowed_origins)
+    allowed_origins = settings.admin_allowed_origins
     if origin is not None:
         if origin not in allowed_origins:
             raise AppError('FORBIDDEN')
     else:
         # Same-origin GET/HEAD fetches in standard browsers omit Origin by
-        # design; fall back to Referer prefix. Reject when neither is present.
-        referer = request.headers.get('referer', '')
-        if not referer or not referer.startswith(allowed_origins):
+        # design; fall back to the origin of Referer. Reject when neither is present.
+        if url_origin(request.headers.get('referer', '')) not in allowed_origins:
             raise AppError('FORBIDDEN')
     csrf_header = request.headers.get('x-csrf-token', '')
     session: AdminSession = request.state.session
