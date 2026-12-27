@@ -24,7 +24,7 @@ async function createDraft(page: Page, title: string) {
   await page.locator('#field-body .ProseMirror').click()
   await page.keyboard.insertText(`${title}. ${'Kata bermakna untuk uji. '.repeat(40)}`)
   await save(page).click()
-  await expect(page.getByText('Draft tersimpan')).toBeVisible()
+  await expect(page.getByText('Draft tersimpan', { exact: true })).toBeVisible()
   return `${urls.site}/panduan/${await field(page, 'slug').inputValue()}`
 }
 
@@ -100,7 +100,7 @@ test('two people editing one draft: nothing is overwritten', async ({ page, brow
   await other.goto(page.url())
   await field(other, 'excerpt').fill('Ringkasan dari orang lain.')
   await save(other).click()
-  await expect(other.getByText('Draft tersimpan')).toBeVisible()
+  await expect(other.getByText('Draft tersimpan', { exact: true })).toBeVisible()
   await other.context().close()
 
   await field(page, 'regionLabel').fill('Lombok, NTB')
