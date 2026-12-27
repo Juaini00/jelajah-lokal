@@ -30,5 +30,6 @@ src/pages/             Articles list, article editor, media library, categories/
 ```bash
 pnpm --filter admin build   # tsc -b && vite build → dist/ (served by FastAPI)
 pnpm --filter admin check   # tsc -b
-pnpm --filter admin lint    # oxlint
+pnpm lint                   # oxlint, from the repository root
+pnpm test                   # Vitest, from the repository root
 ```

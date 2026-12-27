@@ -129,3 +129,19 @@ Not checked: real Gemini, real uploads and real error tracking with the December
 | Quality on 60 questions, words only | [evals/search](../evals/search/README.md) |
 
 Not checked: real Gemini embeddings, so neither the quality nor the threshold of search by meaning; the migration and pgvector on Neon; either MCP server on FastAPI Cloud.
+
+## 12. Tests and CI (2026-12-27)
+
+| Check | Result |
+|---|---|
+| `ruff check` and `ruff format --check` | No findings. Before: 146 findings, 47 files unformatted |
+| `oxlint --deny-warnings`, whole repository | No findings. Before: 9 warnings, admin only |
+| Backend tests | 114 passed (85 before) |
+| Vitest, reader site and editor | 119 passed (45 before, reader site only) |
+| Playwright with axe, 1280px | 14 passed. The first runs found four faults, now fixed: saves refused after a title change on a just-published article, an unlabelled field, a link whose label did not match its text, and a skipped heading level |
+| Bruno 4.4.0 | 90 requests, 151 tests, 126 assertions passed |
+| Known vulnerabilities in installed packages | JavaScript: 56 before, 3 moderate left (build time only). Python: 52 before, 1 left, in a Pillow function the app does not use, without a fixed release |
+| gitleaks on all history | Nothing. Two false alarms are listed in `.gitleaksignore` |
+| Smoke test against the live site | Passed |
+
+Not checked: the editorial AI evaluation with real Gemini; the smoke test started by a Vercel deploy, which only works once the workflow is on `main`.

@@ -96,10 +96,14 @@ In production, the admin build is served by FastAPI itself under `/admin/` so co
 ```bash
 pnpm build     # astro build (web) + tsc -b && vite build (admin)
 pnpm check     # astro check (web) + tsc -b (admin)
-pnpm test:web  # node --test: API retry, caching, sitemap, how-it-works page
+pnpm lint      # oxlint, whole repository
+pnpm test      # Vitest: functions of the reader site and the editor
+pnpm test:e2e  # Playwright and axe, needs a build and a database: tests/README.md
 ```
 
-The backend has no build step; `pytest` is its check. `ruff` is configured but not part of CI yet.
+The backend has no build step. Its checks, from `apps/api`: `uv run pytest`, `uv run ruff check` and `uv run ruff format`.
+
+One commit only changed the formatting. To skip it in blame: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ## Export the OpenAPI contract and generate frontend types
 
@@ -107,6 +111,8 @@ The backend has no build step; `pytest` is its check. `ruff` is configured but n
 uv run --directory apps/api python -m scripts.export_openapi   # writes contracts/openapi.json
 pnpm exec openapi-typescript contracts/openapi.json -o contracts/api.d.ts
 ```
+
+CI fails when either file differs from a fresh export.
 
 Frontend code must use the generated `contracts/api.d.ts`, not hand-written DTOs, once this export exists.
 

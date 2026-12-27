@@ -24,6 +24,8 @@ The API on FastAPI Cloud is deployed by hand. Run migrations 0002 and 0003 first
 - AI calls that no longer block other requests, with one deadline shorter than the lease.
 - Reader search with words, the search index and the reader MCP (migration 0003). Search by meaning and the reader MCP are off by default.
 - Article counts on the category chips, and tag pages. The reader site leaves both out until the API has them.
+- The checked date of an article accepts today in every time zone.
+- Updated Pillow, pyasn1 and OpenTelemetry (known vulnerabilities).
 - JSON request logs, AI usage numbers, optional error tracking, and the cleanup command.
 
 ## Known gaps
@@ -35,5 +37,5 @@ The API on FastAPI Cloud is deployed by hand. Run migrations 0002 and 0003 first
 - The contract says the AI token count includes the instructions and schema; the code counts the article text only.
 - `apply` compares revisions but does not lock the request and draft rows, as the contract asks.
 - `apps/web/src/lib/server/contracts.ts` still holds hand-written types instead of the generated `contracts/api.d.ts`.
-- No automated browser tests, and no `ruff` in CI.
+- The editorial AI evaluation has not run with the real Gemini service, so there are no quality numbers ([evals/editorial](../evals/editorial/README.md)).
 - No draft preview, revision history, autosave or per-agent MCP keys.
