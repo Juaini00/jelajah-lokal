@@ -25,7 +25,7 @@ const url = canonical(path);
 const ogImage = safeImage(image);
 const robots = noindex || !indexable() ? 'noindex, nofollow' : 'index, follow';
 // The homepage is the guide front door, so "Panduan" is the active section there too.
-const active = Astro.url.pathname === '/' || Astro.url.pathname.startsWith('/panduan') ? 'panduan' : Astro.url.pathname === '/tentang' ? 'tentang' : path === HOW[lang] ? 'how' : '';
+const active = Astro.url.pathname === '/' || Astro.url.pathname.startsWith('/panduan') || Astro.url.pathname === '/cari' ? 'panduan' : Astro.url.pathname === '/tentang' ? 'tentang' : path === HOW[lang] ? 'how' : '';
 // The guides and /tentang exist only in Indonesian.
 const away = lang === 'en' ? 'id' : undefined;
 const t = lang === 'en'

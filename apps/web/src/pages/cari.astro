@@ -1,0 +1,71 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import SearchForm from '../components/SearchForm.astro';
+import type { components } from '../../../../contracts/api';
+import { contentApi, ContentError } from '../lib/server/api';
+import { visitorKey } from '../lib/server/visitor';
+import { guideUrl } from '../lib/urls';
+
+const raw = Astro.url.searchParams.get('q');
+const query = (raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').split(/\s+/).filter(Boolean).join(' ');
+const length = [...query].length;
+let results: components['schemas']['PublicSearch'] | undefined;
+let status: 200 | 400 | 429 | 503 = 200;
+
+/** Unknown behind some proxies; Astro throws then. The API's daily limit still applies. */
+function visitor(): string | undefined {
+  try { return visitorKey(Astro.clientAddress); } catch { return undefined; }
+}
+
+if (raw !== null && (length < 2 || length > 80)) {
+  status = 400;
+} else if (raw !== null) {
+  try {
+    results = await contentApi().search(query, visitor());
+  } catch (error) {
+    status = error instanceof ContentError && (error.status === 400 || error.status === 429) ? error.status : 503;
+  }
+}
+if (status !== 200) Astro.response.status = status;
+if (status === 429) Astro.response.headers.set('Retry-After', '60');
+const hits = results?.data ?? [];
+const shown = query.slice(0, 80);
+---
+<SiteLayout title={results ? `Cari: ${shown} — Jelajah Lokal` : 'Cari panduan — Jelajah Lokal'} description="Cari panduan Jelajah Lokal dengan kata-katamu sendiri." path="/cari" noindex>
+  <section class="guide-intro search-intro">
+    <div class="intro-top"><span class="eyebrow">Pencarian</span><a class="textlink" href="/panduan">Semua panduan <span aria-hidden="true">→</span></a></div>
+    <h1>Cari panduan</h1>
+    <SearchForm query={shown} invalid={status === 400 ? 'Isi 2 sampai 80 karakter, lalu cari lagi.' : undefined} />
+  </section>
+  {status === 429 ? (
+    <section class="page-empty"><h2>Terlalu banyak pencarian.</h2><p>Tunggu sekitar satu menit, lalu cari lagi. Panduan tetap bisa dibuka seperti biasa.</p></section>
+  ) : status === 503 ? (
+    <section class="page-empty"><span class="eyebrow">503 · Gangguan sementara</span><h2>Pencarian belum bisa dipakai.</h2><p>Layanan konten belum dapat dihubungi. Ini bukan berarti tidak ada panduan yang cocok. Coba lagi beberapa saat.</p></section>
+  ) : results && hits.length === 0 ? (
+    <section class="page-empty">
+      <span class="eyebrow">Tidak ditemukan</span>
+      <h2>Belum ada panduan yang cocok.</h2>
+      <p>Tidak ada panduan yang cukup dekat dengan “{results.meta.query}”. Coba kata lain, atau lihat semua panduan yang telah terbit.</p>
+      {results.meta.mode === 'text' && <p>Kali ini yang dicocokkan hanya kata-katanya, bukan maknanya.</p>}
+      <a class="textlink" href="/panduan">Lihat semua panduan <span aria-hidden="true">→</span></a>
+    </section>
+  ) : results ? (
+    <section class="search-results" aria-labelledby="hasil">
+      <h2 id="hasil">{hits.length} panduan cocok dengan “{results.meta.query}”</h2>
+      {results.meta.mode === 'text' && <p class="search-note">Kali ini yang dicocokkan hanya kata-katanya, bukan maknanya.</p>}
+      <ol>
+        {hits.map(hit => {
+          const url = `${guideUrl(hit.slug)}${hit.section ? `#${hit.section.anchor}` : ''}`;
+          return (
+            <li>
+              <span class="category">{hit.category.name}</span>
+              <h3><a href={url}>{hit.title}</a></h3>
+              {hit.section && <p class="search-section">Bagian: {hit.section.heading}</p>}
+              {hit.snippet && <p>{hit.snippet}</p>}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  ) : null}
+</SiteLayout>

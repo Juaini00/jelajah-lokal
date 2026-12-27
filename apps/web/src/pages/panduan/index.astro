@@ -1,6 +1,7 @@
 ---
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import ArticleCard from '../../components/ArticleCard.astro';
+import SearchForm from '../../components/SearchForm.astro';
 import ErrorState from '../../components/ErrorState.astro';
 import { contentApi, ContentError } from '../../lib/server/api';
 import type { Category, PublicArticleCard } from '../../lib/server/contracts';
@@ -57,6 +58,7 @@ const nextUrl = meta.pageCount > page ? listingUrl(categoryParam || '', page + 1
   <section class="guide-intro">
     <div class="intro-top"><span class="eyebrow">Catatan perjalanan lokal</span></div>
     <div class="guide-line"><h1>Panduan</h1><p>Kenali Indonesia dari dekat. Catatan tentang tempat, rasa, dan budaya untuk perjalanan yang lebih bermakna.</p></div>
+    <SearchForm />
   </section>
   <section class="filter-bar" aria-label="Filter panduan">
     <form class="filter-form" action="/panduan" method="get">
