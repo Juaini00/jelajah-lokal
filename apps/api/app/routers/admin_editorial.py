@@ -5,7 +5,7 @@ from app.config import Settings, get_settings
 from app.db import get_db
 from app.deps import require_csrf
 from app.models import Principal
-from app.schemas import ApplyInput, ApplyResponse, ArticleDraft, Data, GenerateInput, GenerateResponse, ReviewResponse, UsageResponse
+from app.schemas import ApplyInput, ApplyResponse, ArticleDraft, Data, GenerateInput, GenerateResponse, ReviewResponse, UsageResponse, UsageStats
 from app.services import content, editorial
 from app.services.gemini import GeminiClient, get_gemini_client
 
@@ -20,6 +20,11 @@ async def editorial_articles(db: AsyncSession = Depends(get_db), principal: Prin
 @router.get('/usage', response_model=UsageResponse)
 async def editorial_usage(db: AsyncSession = Depends(get_db), settings: Settings = Depends(get_settings), principal: Principal = Depends(require_csrf)):
     return await editorial.usage(db, settings)
+
+
+@router.get('/stats', response_model=UsageStats)
+async def editorial_stats(db: AsyncSession = Depends(get_db), principal: Principal = Depends(require_csrf)):
+    return await editorial.stats(db)
 
 
 @router.post('/generate', response_model=GenerateResponse)

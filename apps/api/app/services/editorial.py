@@ -1,27 +1,29 @@
+import asyncio
 import hashlib
-from collections.abc import Callable
+import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import Depends
-from pydantic import BaseModel, ValidationError
-from sqlalchemy import select
+from pydantic import BaseModel
+from sqlalchemy import Float, case, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings, get_settings
+from app.config import Settings
 from app.db import Session
 from app.errors import AppError
 from app.models import Article, DailyQuota, EditorialRequest, GlobalLease, Principal, ValidatedCache
-from app.schemas import ApplyInput, ApplyResponse, EditorialReview, GeneratedMetadata, GenerateInput, GenerateResponse, QuotaDTO, ReviewResponse, UsageResponse, body_text, meaningful_words
-from app.services.content import draft_dto, load_owned_article
+from app.schemas import ApplyInput, ApplyResponse, EditorialReview, GeneratedMetadata, GenerateInput, GenerateResponse, QuotaDTO, ReviewResponse, UsagePeriod, UsageResponse, UsageStats, body_text, meaningful_words
+from app.services.content import load_owned_article
 from app.services.gemini import (
+    COUNT_TIMEOUT_MS,
     GeminiClient,
-    GeminiInvalidOutput,
     GeminiProviderError,
     GeminiRateLimited,
     GeminiTimeout,
-    get_gemini_client,
+    Generation,
 )
 
 PROVIDER = 'gemini'
@@ -30,6 +32,9 @@ REVIEW_SCHEMA_VERSION = 'review-1'
 MIN_WORDS = 100
 PRECHECK_CHARS = 7000
 LEASE_RESOURCE = 'gemini'
+# Must stay longer than _provider_budget: 5 s token count + at most 30 s generation, leaving time to store the result.
+LEASE = timedelta(seconds=60)
+STATS_DAYS = (7, 30)
 
 
 def today_utc() -> date:
@@ -72,7 +77,7 @@ class Task:
 
     schema_version: str
     prompt_version: Callable[[Settings], str]
-    call: Callable[[GeminiClient, str], dict]
+    call: Callable[[GeminiClient, str], Awaitable[Generation]]
     validate: Callable[[dict, str], BaseModel]
 
 
@@ -118,6 +123,49 @@ async def review(db: AsyncSession, settings: Settings, client: GeminiClient, pri
 async def _quota(db: AsyncSession, settings: Settings) -> QuotaDTO:
     current = await usage(db, settings)
     return QuotaDTO(used=current.used, limit=current.limit, remaining=current.remaining)
+
+
+async def stats(db: AsyncSession) -> UsageStats:
+    """AI use over the last 7 and 30 days, for everyone: the quota is shared too."""
+    now = datetime.now(timezone.utc)
+    usage = EditorialRequest.provider_usage
+    # Only requests that reserved quota went to the provider; the rest were answered from the cache.
+    called = EditorialRequest.quota_date.is_not(None)
+    periods = []
+    for days in STATS_DAYS:
+        row = (
+            await db.execute(
+                select(
+                    func.count().label('requests'),
+                    func.count(case((called, 1))).label('provider_calls'),
+                    func.count(case((EditorialRequest.cache_hit, 1))).label('cache_hits'),
+                    func.count(case((called & EditorialRequest.status.in_(('failed', 'expired')), 1))).label('failures'),
+                    func.coalesce(func.sum(usage['inputTokens'].astext.cast(Float)), 0).label('input_tokens'),
+                    func.coalesce(func.sum(usage['outputTokens'].astext.cast(Float)), 0).label('output_tokens'),
+                    func.avg(usage['latencyMs'].astext.cast(Float)).label('latency'),
+                ).where(EditorialRequest.created_at > now - timedelta(days=days))
+            )
+        ).one()
+        periods.append(
+            UsagePeriod(
+                days=days,
+                requests=row.requests,
+                providerCalls=row.provider_calls,
+                cacheHits=row.cache_hits,
+                cacheHitRate=row.cache_hits / row.requests if row.requests else None,
+                failures=row.failures,
+                failureRate=row.failures / row.provider_calls if row.provider_calls else None,
+                inputTokens=int(row.input_tokens),
+                outputTokens=int(row.output_tokens),
+                averageLatencyMs=round(row.latency) if row.latency is not None else None,
+            )
+        )
+    return UsageStats(periods=periods)
+
+
+def _provider_budget(settings: Settings) -> float:
+    """Seconds for the token count and the generation together."""
+    return (COUNT_TIMEOUT_MS + settings.ai_timeout_ms) / 1000
 
 
 async def _run(db: AsyncSession, settings: Settings, client: GeminiClient, principal: Principal, payload: GenerateInput, task: Task):
@@ -173,12 +221,10 @@ async def _run(db: AsyncSession, settings: Settings, client: GeminiClient, princ
     # Reserve lease + quota in a short, independent transaction.
     async with Session() as reserve_db:
         async with reserve_db.begin():
-            lease = (await reserve_db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE).with_for_update())).scalar_one_or_none()
-            if lease is None:
-                lease = GlobalLease(resource=LEASE_RESOURCE, fence=0)
-                reserve_db.add(lease)
-                await reserve_db.flush()
-            if lease.owner_request_id is not None and lease.expires_at and lease.expires_at > now:
+            # Two first-ever requests may race to create this row.
+            await reserve_db.execute(insert(GlobalLease).values(resource=LEASE_RESOURCE, fence=0).on_conflict_do_nothing())
+            lease = (await reserve_db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE).with_for_update())).scalar_one()
+            if lease.owner_request_id is not None and lease.expires_at and lease.expires_at > datetime.now(timezone.utc):
                 raise AppError('AI_BUSY')
             quota_row = (
                 await reserve_db.execute(select(DailyQuota).where(DailyQuota.provider == PROVIDER, DailyQuota.day == today_utc()).with_for_update())
@@ -206,65 +252,69 @@ async def _run(db: AsyncSession, settings: Settings, client: GeminiClient, princ
             await reserve_db.flush()
             lease.fence += 1
             lease.owner_request_id = request.id
-            lease.expires_at = now + timedelta(milliseconds=settings.ai_timeout_ms)
+            lease.expires_at = datetime.now(timezone.utc) + LEASE
             request.lease_fence = lease.fence
             request.expires_at = lease.expires_at
             request_id = request.id
             fence = lease.fence
 
-    # Provider call happens with no open DB transaction.
+    # End the caller's read transaction too: no connection may wait for the provider.
+    await db.commit()
+
+    started = time.monotonic()
+    generation: Generation | None = None
+    failure: str | None = None
     try:
-        tokens = client.count_tokens(text)
-        if tokens > settings.ai_max_input_tokens:
-            raise AppError('INPUT_TOO_LONG')
-        validated = task.validate(task.call(client, text), text)
-    except AppError:
-        await _finish_failed(request_id, fence, 'INPUT_TOO_LONG')
-        raise
-    except GeminiTimeout:
-        await _finish_failed(request_id, fence, 'AI_TIMEOUT')
-        raise AppError('AI_TIMEOUT')
+        async with asyncio.timeout(_provider_budget(settings)):
+            if await client.count_tokens(text) > settings.ai_max_input_tokens:
+                raise AppError('INPUT_TOO_LONG')
+            generation = await task.call(client, text)
+        validated = task.validate(generation.data, text)
+    except AppError as exc:
+        failure = exc.code
+    except (GeminiTimeout, TimeoutError):
+        failure = 'AI_TIMEOUT'
     except GeminiRateLimited:
-        await _finish_failed(request_id, fence, 'PROVIDER_RATE_LIMITED')
-        raise AppError('PROVIDER_RATE_LIMITED')
-    except (GeminiInvalidOutput, ValidationError, Exception) as exc:
-        if isinstance(exc, GeminiProviderError):
-            await _finish_failed(request_id, fence, 'AI_PROVIDER_ERROR')
-            raise AppError('AI_PROVIDER_ERROR')
-        await _finish_failed(request_id, fence, 'INVALID_AI_OUTPUT')
-        raise AppError('INVALID_AI_OUTPUT')
-
-    async with Session() as finish_db:
-        async with finish_db.begin():
-            row = (await finish_db.execute(select(EditorialRequest).where(EditorialRequest.id == request_id))).scalar_one()
-            row.status = 'succeeded'
-            row.result = validated.model_dump(mode='json')
-            row.completed_at = datetime.now(timezone.utc)
-            lease = (await finish_db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE))).scalar_one_or_none()
-            if lease and lease.fence == fence:
-                lease.owner_request_id = None
-            existing_cache = (await finish_db.execute(select(ValidatedCache).where(ValidatedCache.key == cache_key))).scalar_one_or_none()
-            expires = datetime.now(timezone.utc) + timedelta(days=settings.ai_cache_ttl_days)
-            if existing_cache is None:
-                finish_db.add(ValidatedCache(key=cache_key, result=row.result, expires_at=expires))
-            else:
-                existing_cache.result = row.result
-                existing_cache.expires_at = expires
-
+        failure = 'PROVIDER_RATE_LIMITED'
+    except GeminiProviderError:
+        failure = 'AI_PROVIDER_ERROR'
+    except Exception:
+        failure = 'INVALID_AI_OUTPUT'
+    provider_usage = {
+        'model': settings.gemini_model,
+        'inputTokens': generation.input_tokens if generation else None,
+        'outputTokens': generation.output_tokens if generation else None,
+        'latencyMs': round((time.monotonic() - started) * 1000),
+    }
+    result = None if failure else validated.model_dump(mode='json')
+    if not await _finish(request_id, fence, provider_usage, failure, result, cache_key, settings.ai_cache_ttl_days):
+        raise AppError('AI_TIMEOUT')
+    if failure:
+        raise AppError(failure)
     return request_id, article.id, fingerprint, validated, False, await _quota(db, settings)
 
 
-async def _finish_failed(request_id: UUID, fence: int, error_code: str) -> None:
-    async with Session() as db:
-        async with db.begin():
-            row = (await db.execute(select(EditorialRequest).where(EditorialRequest.id == request_id))).scalar_one_or_none()
-            if row is not None:
-                row.status = 'failed'
-                row.error_code = error_code
-                row.completed_at = datetime.now(timezone.utc)
-            lease = (await db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE))).scalar_one_or_none()
-            if lease and lease.fence == fence:
-                lease.owner_request_id = None
+async def _finish(request_id: UUID, fence: int, provider_usage: dict, failure: str | None, result: dict | None, cache_key: str, cache_days: int) -> bool:
+    """Store the outcome and release the lease. False when the lease expired and another request took over: nothing is kept then."""
+    async with Session() as db, db.begin():
+        now = datetime.now(timezone.utc)
+        # Locked, so a new request cannot take the lease between this check and the commit.
+        lease = (await db.execute(select(GlobalLease).where(GlobalLease.resource == LEASE_RESOURCE).with_for_update())).scalar_one()
+        owned = lease.fence == fence
+        row = (await db.execute(select(EditorialRequest).where(EditorialRequest.id == request_id))).scalar_one_or_none()
+        if row is not None:
+            row.status = 'expired' if not owned else 'failed' if failure else 'succeeded'
+            row.error_code = failure if owned else 'AI_TIMEOUT'
+            row.result = result if owned else None
+            row.provider_usage = provider_usage
+            row.completed_at = now
+        if not owned:
+            return False
+        lease.owner_request_id = None
+        if result is not None:
+            entry = {'result': result, 'expires_at': now + timedelta(days=cache_days)}
+            await db.execute(insert(ValidatedCache).values(key=cache_key, **entry).on_conflict_do_update(index_elements=[ValidatedCache.key], set_=entry))
+        return True
 
 
 async def apply(db: AsyncSession, principal: Principal, payload: ApplyInput):

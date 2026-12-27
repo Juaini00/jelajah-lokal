@@ -1,6 +1,6 @@
 import { QueryClient, useQuery, type QueryClient as Client } from '@tanstack/react-query'
 import { api, isApiError } from './api'
-import type { Article, Author, Category, Media, Usage } from './types'
+import type { Article, Author, Category, Media, Usage, UsageStats } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,6 +24,7 @@ export const keys = {
   editorial: ['editorial'] as const,
   editorialDrafts: ['editorial', 'articles'] as const,
   usage: ['editorial', 'usage'] as const,
+  stats: ['editorial', 'stats'] as const,
 }
 
 const list = <T>(path: string) => ({ signal }: { signal: AbortSignal }) => api.get<{ data: T[] }>(path, signal).then(r => r.data)
@@ -49,6 +50,8 @@ export const useUsage = () => useQuery({
   // While another AI process holds the lease, poll so the button re-enables on its own.
   refetchInterval: query => (query.state.data?.busy ? 5_000 : false),
 })
+
+export const useUsageStats = () => useQuery({ queryKey: keys.stats, queryFn: ({ signal }) => api.get<UsageStats>('/editorial/stats', signal) })
 
 /** Write a server-confirmed article into detail + list caches without refetching. */
 export function storeArticle(client: Client, article: Article) {

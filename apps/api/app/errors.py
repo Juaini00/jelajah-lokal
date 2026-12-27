@@ -1,6 +1,3 @@
-import json
-import logging
-from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import Request
@@ -9,9 +6,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException
 
+from app.observability import capture_exception
+
 MESSAGES = {
     'AUTH_REQUIRED': 'Silakan masuk untuk melanjutkan.',
     'FORBIDDEN': 'Anda tidak memiliki izin untuk tindakan ini.',
+    'LOGIN_RATE_LIMITED': 'Terlalu banyak percobaan masuk. Tunggu beberapa menit, lalu coba lagi.',
     'INVALID_REQUEST': 'Periksa isian dan parameter permintaan.',
     'ARTICLE_NOT_FOUND': 'Artikel tidak ditemukan.',
     'CATEGORY_NOT_FOUND': 'Kategori tidak ditemukan.',
@@ -38,15 +38,16 @@ MESSAGES = {
     'MEDIA_PROVIDER_ERROR': 'Penyimpanan gambar belum dapat memproses permintaan.',
     'SERVICE_UNAVAILABLE': 'Layanan belum tersedia. Coba lagi nanti.',
 }
-STATUSES = {'AUTH_REQUIRED': 401, 'FORBIDDEN': 403, 'ARTICLE_NOT_FOUND': 404, 'CATEGORY_NOT_FOUND': 404, 'NOT_FOUND': 404, 'SLUG_CONFLICT': 409, 'PUBLISHED_SLUG_IMMUTABLE': 409, 'RELATION_REFERENCED': 409, 'ARTICLE_PUBLISHED': 409, 'MEDIA_INVALID': 422, 'MEDIA_PROVIDER_ERROR': 502, 'PUBLISH_VALIDATION_FAILED': 422, 'AI_BUSY':409, 'ARTICLE_CHANGED':409, 'IDEMPOTENCY_CONFLICT':409, 'AI_REQUEST_EXPIRED':409, 'DAILY_QUOTA_EXCEEDED':429, 'PROVIDER_RATE_LIMITED':429, 'INPUT_TOO_LONG':422, 'INPUT_TOO_SHORT':422, 'INVALID_AI_OUTPUT':422, 'AI_NOT_CONFIGURED':503, 'QUOTA_STORE_UNAVAILABLE':503, 'AI_PROVIDER_ERROR':502, 'AI_TIMEOUT':504}
+STATUSES = {'AUTH_REQUIRED': 401, 'FORBIDDEN': 403, 'LOGIN_RATE_LIMITED': 429, 'ARTICLE_NOT_FOUND': 404, 'CATEGORY_NOT_FOUND': 404, 'NOT_FOUND': 404, 'SLUG_CONFLICT': 409, 'PUBLISHED_SLUG_IMMUTABLE': 409, 'RELATION_REFERENCED': 409, 'ARTICLE_PUBLISHED': 409, 'MEDIA_INVALID': 422, 'MEDIA_PROVIDER_ERROR': 502, 'PUBLISH_VALIDATION_FAILED': 422, 'AI_BUSY':409, 'ARTICLE_CHANGED':409, 'IDEMPOTENCY_CONFLICT':409, 'AI_REQUEST_EXPIRED':409, 'DAILY_QUOTA_EXCEEDED':429, 'PROVIDER_RATE_LIMITED':429, 'INPUT_TOO_LONG':422, 'INPUT_TOO_SHORT':422, 'INVALID_AI_OUTPUT':422, 'AI_NOT_CONFIGURED':503, 'QUOTA_STORE_UNAVAILABLE':503, 'AI_PROVIDER_ERROR':502, 'AI_TIMEOUT':504}
 
 
 class AppError(Exception):
-    def __init__(self, code: str, status: int | None = None, retryable: bool = False, fields: list[dict] | None = None):
+    def __init__(self, code: str, status: int | None = None, retryable: bool = False, fields: list[dict] | None = None, headers: dict[str, str] | None = None):
         self.code = code
         self.status = status or STATUSES.get(code, 400)
         self.retryable = retryable
         self.fields = fields
+        self.headers = headers
         super().__init__(code)
 
 
@@ -125,14 +126,11 @@ def validation_fields(errors: list[dict]) -> list[dict]:
     return out
 
 
-def audit(component: str, event: str, **fields):
-    logging.getLogger('jelajah').info(json.dumps({'timestamp': datetime.now(timezone.utc).isoformat(), 'level': 'info', 'component': component, 'event': event, **fields}, ensure_ascii=False))
-
-
 def register_errors(app):
     @app.exception_handler(AppError)
     async def application_error(request: Request, exc: AppError):
-        return JSONResponse(envelope(exc.code, request.state.request_id, exc.retryable, exc.fields), status_code=exc.status)
+        request.state.error_code = exc.code
+        return JSONResponse(envelope(exc.code, request.state.request_id, exc.retryable, exc.fields), status_code=exc.status, headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
@@ -148,6 +146,9 @@ def register_errors(app):
 
     @app.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, exc: SQLAlchemyError):
+        # Handled here, so error tracking would not see it otherwise.
+        request.state.error_type = type(exc).__name__
+        capture_exception(exc)
         code = 'QUOTA_STORE_UNAVAILABLE' if '/editorial/' in request.url.path else 'SERVICE_UNAVAILABLE'
         return JSONResponse(envelope(code, request.state.request_id, True), status_code=503)
 

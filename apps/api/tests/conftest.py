@@ -67,3 +67,24 @@ def admin_principal_factory():
         return Principal(username=username, role=role, password_hash=hash_password(password), active=True)
 
     return make
+
+
+@pytest_asyncio.fixture
+async def http(engine):
+    """The real app (fake Gemini and Cloudinary) over an in-process HTTP client."""
+    import httpx
+
+    from app.testing import build_test_app
+
+    app = build_test_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://127.0.0.1:8000') as client:
+        client.app = app
+        yield client
+
+
+@pytest.fixture
+def ai_enabled(settings, monkeypatch):
+    monkeypatch.setattr(settings, 'ai_enabled', True)
+    monkeypatch.setattr(settings, 'gemini_model', 'gemini-test')
+    monkeypatch.setattr(settings, 'gemini_api_key', settings.gemini_api_key.__class__('test-key'))
+    return settings

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, Check, FileText, RefreshCw, RotateCcw, Search, Sparkles } from 'lucide-react'
 import { api, isApiError } from '../lib/api'
 import { formatDate, timeAgo } from '../lib/format'
-import { keys, useEditorialDrafts, useUsage } from '../lib/queries'
+import { keys, useEditorialDrafts, useUsage, useUsageStats } from '../lib/queries'
 import { Link, navigate, useLocation } from '../lib/router'
 import type { Applied, Article, Generated, MetadataField } from '../lib/types'
 import { LIMITS, bodyText, codePoints, countWords, tagIssue } from '../lib/validation'
@@ -54,7 +54,34 @@ export function Assistant() {
       {/* Keyed by draft: switching drafts starts a fresh request with a new idempotency key. */}
       <WorkPane key={selectedId ?? 'none'} draft={draft} loading={!!selectedId && drafts.isPending} onReload={() => void drafts.refetch()} />
     </div>
+    <UsageHistory />
   </div>
+}
+
+const count = (value: number) => value.toLocaleString('id-ID')
+const percent = (value: number | null) => (value === null ? '—' : value.toLocaleString('id-ID', { style: 'percent', maximumFractionDigits: 1 }))
+
+function UsageHistory() {
+  const stats = useUsageStats()
+  return <section className="card usage-history" aria-labelledby="usage-history-title">
+    <header className="card-header">
+      <div><h2 id="usage-history-title">Pemakaian AI</h2><p>Semua usulan dan pemeriksaan, termasuk dari agen MCP. Token dan waktu jawab baru dicatat sejak fitur ini dipasang.</p></div>
+    </header>
+    <ErrorBanner error={stats.error} onRetry={() => void stats.refetch()} />
+    {stats.isPending ? <Skeleton rows={2} height={56} /> : stats.data && <div className="usage-periods">
+      {stats.data.periods.map(p => <div key={p.days}>
+        <h3>{p.days} hari terakhir</h3>
+        <dl>
+          <dt>Permintaan</dt><dd>{count(p.requests)}</dd>
+          <dt>Panggilan ke Gemini</dt><dd>{count(p.providerCalls)}</dd>
+          <dt>Dijawab dari cache</dt><dd>{percent(p.cacheHitRate)}</dd>
+          <dt>Panggilan gagal</dt><dd>{percent(p.failureRate)}</dd>
+          <dt>Token masuk / keluar</dt><dd>{count(p.inputTokens)} / {count(p.outputTokens)}</dd>
+          <dt>Rata-rata waktu jawab</dt><dd>{p.averageLatencyMs === null ? '—' : `${(p.averageLatencyMs / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} detik`}</dd>
+        </dl>
+      </div>)}
+    </div>}
+  </section>
 }
 
 function WorkPane({ draft, loading, onReload }: { draft: Article | null; loading: boolean; onReload: () => void }) {
@@ -87,6 +114,7 @@ function WorkPane({ draft, loading, onReload }: { draft: Article | null; loading
     } catch (error) { setGenerateError(error) } finally {
       setGenerating(false)
       void client.invalidateQueries({ queryKey: keys.usage })
+      void client.invalidateQueries({ queryKey: keys.stats })
     }
   }
 

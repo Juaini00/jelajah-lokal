@@ -1011,6 +1011,24 @@
         }
       }
     },
+    "/api/admin/editorial/stats": {
+      "get": {
+        "summary": "Editorial Stats",
+        "operationId": "editorial_stats_api_admin_editorial_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/editorial/generate": {
       "post": {
         "summary": "Editorial Generate",
@@ -3391,6 +3409,86 @@
         ],
         "title": "TextInline"
       },
+      "UsagePeriod": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "requests": {
+            "type": "integer",
+            "title": "Requests"
+          },
+          "providerCalls": {
+            "type": "integer",
+            "title": "Providercalls"
+          },
+          "cacheHits": {
+            "type": "integer",
+            "title": "Cachehits"
+          },
+          "cacheHitRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cachehitrate"
+          },
+          "failures": {
+            "type": "integer",
+            "title": "Failures"
+          },
+          "failureRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failurerate"
+          },
+          "inputTokens": {
+            "type": "integer",
+            "title": "Inputtokens"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "title": "Outputtokens"
+          },
+          "averageLatencyMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagelatencyms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "days",
+          "requests",
+          "providerCalls",
+          "cacheHits",
+          "cacheHitRate",
+          "failures",
+          "failureRate",
+          "inputTokens",
+          "outputTokens",
+          "averageLatencyMs"
+        ],
+        "title": "UsagePeriod"
+      },
       "UsageResponse": {
         "properties": {
           "used": {
@@ -3436,6 +3534,23 @@
           "busy"
         ],
         "title": "UsageResponse"
+      },
+      "UsageStats": {
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/UsagePeriod"
+            },
+            "type": "array",
+            "title": "Periods"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "periods"
+        ],
+        "title": "UsageStats"
       },
       "ValidationError": {
         "properties": {

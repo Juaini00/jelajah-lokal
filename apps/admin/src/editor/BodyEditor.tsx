@@ -173,6 +173,8 @@ export function BodyEditor({ value, onChange, invalid, handle }: {
   const emit = useRef(onChange)
   useLayoutEffect(() => { emit.current = onChange })
   const editor = useEditor({
+    // The Content-Security-Policy blocks injected <style> elements; the same rules are in index.css.
+    injectCSS: false,
     extensions,
     content: toDoc(value),
     editorProps: { attributes: { class: 'prose', 'aria-label': 'Isi artikel', 'aria-multiline': 'true', role: 'textbox' } },
