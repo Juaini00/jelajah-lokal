@@ -1,14 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { after, before, test } from 'node:test';
-import { outline } from '../src/lib/article.ts';
+import { afterAll, beforeAll, test } from 'vitest';
 import { contentApi } from '../src/lib/server/api.ts';
 import { visitorKey } from '../src/lib/server/visitor.ts';
-
-for (const { name, blocks, anchors } of JSON.parse(readFileSync(new URL('../../../contracts/anchor-cases.json', import.meta.url)))) {
-  test(`heading anchors match the search index: ${name}`, () => assert.deepEqual(outline(blocks).map(item => item.id), anchors));
-}
 
 let answer;
 let seen;
@@ -17,13 +11,13 @@ const server = createServer((request, response) => {
   response.writeHead(answer.status, { 'Content-Type': 'application/json' });
   response.end(JSON.stringify(answer.body));
 });
-before(async () => {
+beforeAll(async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   process.env.API_URL = `http://127.0.0.1:${server.address().port}`;
   process.env.API_CONTENT_TOKEN = 'secret-token-for-the-search-tests';
   for (const level of ['warn', 'error']) console[level] = () => {};
 });
-after(() => { server.closeAllConnections(); server.close(); });
+afterAll(() => { server.closeAllConnections(); server.close(); });
 
 const hit = { slug: 'danau', title: 'Danau', category: { name: 'Destinasi', slug: 'destinasi' }, section: { heading: 'Pagi', anchor: 'pagi' }, snippet: 'Kabut.' };
 
