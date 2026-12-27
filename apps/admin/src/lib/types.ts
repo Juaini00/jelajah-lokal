@@ -15,6 +15,7 @@ export type Author = Required<Schemas['Author']>
 export type Media = Schemas['Media']
 export type Session = Schemas['SessionDTO']
 export type Usage = Schemas['UsageResponse']
+export type UsageStats = Schemas['UsageStats']
 export type Generated = Schemas['GenerateResponse']
 export type Review = Schemas['ReviewResponse']
 export type ReviewClaim = Review['result']['claims'][number]
