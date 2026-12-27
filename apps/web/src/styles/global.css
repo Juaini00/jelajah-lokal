@@ -370,7 +370,7 @@ main:focus { outline: none; }
 .how-body h3 + .how-list { margin-top: 14px; }
 .how-body .how-status { margin: 22px 0; }
 .how-command { margin-top: 20px; padding: 16px 18px; background: #F0F2EC; border-radius: 4px; font-size: 13px; line-height: 1.7; overflow-x: auto; }
-.how-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; border-top: 0; }
+.how-counts { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 8px; border-top: 0; }
 .how-body .how-note { margin: 24px 0 8px; font-size: 13px; line-height: 1.7; color: #626C64; }
 .demo { border: 1px solid #DCDFD8; border-radius: 5px; padding: 28px; }
 .demo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
