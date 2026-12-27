@@ -45,9 +45,20 @@ class Settings(BaseSettings):
     # Claim review returns quoted sentences, so it needs more output room than the metadata call.
     ai_review_max_output_tokens: int = Field(1024, ge=1, le=1024)
     ai_review_prompt_version: str = 'editorial-review-v1'
+    # Search by meaning. Off: no query or article text is sent anywhere and /cari matches words only.
+    search_semantic_enabled: bool = False
+    # Changing it leaves the old vectors unused until scripts.index_search has made new ones; models are never mixed.
+    search_embedding_model: str = 'gemini-embedding-2'
+    # Query embeddings per UTC day, separate from AI_DAILY_LIMIT. Repeated queries come from a cache and do not count.
+    search_daily_limit: int = Field(200, ge=1, le=1000)
+    search_cache_ttl_days: int = Field(7, ge=1, le=30)
     mcp_enabled: bool = True
     mcp_api_key: SecretStr = SecretStr('')
     mcp_allowed_hosts: list[str] = ['127.0.0.1:8000', 'localhost:8000']
+    # Keyless, read-only MCP server for readers at /mcp-public/. Off unless switched on here.
+    mcp_public_enabled: bool = False
+    # Reader site, for the links the public MCP returns.
+    site_url: str = 'http://127.0.0.1:4321'
     cloudinary_api_key: SecretStr = SecretStr('')
     cloudinary_api_secret: SecretStr = SecretStr('')
     cloudinary_cloud_name: str = ''
@@ -59,7 +70,7 @@ class Settings(BaseSettings):
     def validate_environment(self):
         if not self.database_url.get_secret_value().startswith(('postgresql://', 'postgresql+asyncpg://', 'postgres://')):
             raise ValueError('DATABASE_URL must be PostgreSQL')
-        for origin in [self.api_public_url, *self.admin_allowed_origins, *self.cors_allowed_origins]:
+        for origin in [self.api_public_url, self.site_url, *self.admin_allowed_origins, *self.cors_allowed_origins]:
             parsed = urlsplit(origin)
             if parsed.scheme not in ('http', 'https') or not parsed.netloc or parsed.username or parsed.password or parsed.path not in ('', '/') or parsed.query or parsed.fragment:
                 raise ValueError('Origins must be explicit HTTP(S) origins')
@@ -70,11 +81,15 @@ class Settings(BaseSettings):
             raise ValueError('MCP_API_KEY required')
         if self.ai_mock_mode:
             raise ValueError('Runtime mock providers are not supported; tests inject isolated doubles')
+        if not self.search_embedding_model.startswith('gemini-embedding-2'):
+            raise ValueError('Search prompts are written for the gemini-embedding-2 family; another model needs a code change')
         if self.cloudinary_folder != 'jelajah-lokal':
             raise ValueError('Cloudinary namespace must be jelajah-lokal')
         if self.environment in ('production', 'staging'):
             if not self.admin_cookie_secure or any(not x.startswith('https://') for x in self.admin_allowed_origins):
                 raise ValueError('Deployed admin requires HTTPS and Secure cookies')
+            if self.mcp_public_enabled and not self.site_url.startswith('https://'):
+                raise ValueError('MCP_PUBLIC_ENABLED requires the HTTPS SITE_URL of the reader site')
         return self
 
 

@@ -1,4 +1,4 @@
-"""Delete expired sessions, AI cache entries and login counters, and old finished editorial requests.
+"""Delete expired sessions, AI and search cache entries and request counters, and old finished editorial requests.
 
 Usage:
     uv run --directory apps/api python -m scripts.cleanup --dry-run
@@ -16,9 +16,10 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, delete, func, or_, select
 
 from app.db import Session, engine
-from app.models import AdminSession, EditorialRequest, LoginThrottle, ValidatedCache
+from app.models import AdminSession, EditorialRequest, LoginThrottle, RequestThrottle, SearchQueryCache, ValidatedCache
 from app.services.auth import WINDOW
 from app.services.editorial import STATS_DAYS
+from app.services.search import WINDOW as SEARCH_WINDOW
 
 
 def _targets(retention_days: int):
@@ -31,6 +32,8 @@ def _targets(retention_days: int):
         (AdminSession, AdminSession.token_hash, AdminSession.expires_at < now),
         (ValidatedCache, ValidatedCache.key, ValidatedCache.expires_at < now),
         (LoginThrottle, LoginThrottle.key, LoginThrottle.window_started_at < now - WINDOW),
+        (SearchQueryCache, SearchQueryCache.key, SearchQueryCache.expires_at < now),
+        (RequestThrottle, RequestThrottle.key, RequestThrottle.window_started_at < now - SEARCH_WINDOW),
         (EditorialRequest, EditorialRequest.id, and_(EditorialRequest.created_at < cutoff, or_(finished, abandoned))),
     )
 

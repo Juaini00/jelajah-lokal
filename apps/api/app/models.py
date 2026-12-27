@@ -1,13 +1,47 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import Boolean, CheckConstraint, Computed, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, cast, type_coerce
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator, UserDefinedType
 
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# Fixed by the column type. Another size needs a migration and new vectors for every section.
+EMBEDDING_DIMENSIONS = 768
+
+
+class _VectorText(TypeDecorator):
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, _dialect):
+        return None if value is None else '[' + ','.join(repr(float(x)) for x in value) + ']'
+
+    def process_result_value(self, value, _dialect):
+        return None if value is None else [float(x) for x in value[1:-1].split(',')]
+
+
+class Vector(UserDefinedType):
+    """pgvector column, sent and read as text ('[0.1,0.2]') so no extra driver package is needed."""
+
+    cache_ok = True
+
+    def __init__(self, dimensions: int):
+        self.dimensions = dimensions
+
+    def get_col_spec(self, **_kw) -> str:
+        return f'vector({self.dimensions})'
+
+    def bind_expression(self, bindvalue):
+        return cast(type_coerce(bindvalue, _VectorText()), self)
+
+    def column_expression(self, column):
+        return type_coerce(cast(column, Text), _VectorText())
 
 
 class Base(DeclarativeBase):
@@ -155,3 +189,56 @@ class ValidatedCache(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     result: Mapped[dict] = mapped_column(JSONB)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class SearchChunk(Base):
+    """One section of a published snapshot. Deleted with the snapshot, so unpublished text is never searchable."""
+
+    __tablename__ = 'search_chunks'
+    __table_args__ = (
+        UniqueConstraint('snapshot_id', 'position'),
+        CheckConstraint('(embedding IS NULL) = (model IS NULL) AND (embedding IS NULL) = (dimensions IS NULL)'),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
+    article_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('articles.id', ondelete='CASCADE'), index=True)
+    snapshot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('published_snapshots.id', ondelete='CASCADE'))
+    position: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(120))
+    # Both empty for the text before the first heading.
+    heading: Mapped[str] = mapped_column(Text)
+    anchor: Mapped[str] = mapped_column(String(80))
+    text: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    tsv: Mapped[str] = mapped_column(TSVECTOR, Computed("setweight(to_tsvector('indonesian', title || ' ' || heading), 'A') || to_tsvector('indonesian', text)", persisted=True))
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    model: Mapped[str | None] = mapped_column(String(120))
+    dimensions: Mapped[int | None] = mapped_column(Integer)
+
+
+class SearchIndexState(Base):
+    __tablename__ = 'search_index_states'
+    __table_args__ = (CheckConstraint("status IN ('pending','ready','failed')"),)
+    snapshot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('published_snapshots.id', ondelete='CASCADE'), primary_key=True)
+    status: Mapped[str] = mapped_column(String(10))
+    model: Mapped[str | None] = mapped_column(String(120))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error_code: Mapped[str | None] = mapped_column(String(60))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SearchQueryCache(Base):
+    """Vector of an earlier query. `key` is a keyed hash: the query itself is not stored."""
+
+    __tablename__ = 'search_query_cache'
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class RequestThrottle(Base):
+    """Requests per visitor in the current window. `key` is a keyed hash, so no address is stored."""
+
+    __tablename__ = 'request_throttles'
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    hits: Mapped[int] = mapped_column(Integer)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

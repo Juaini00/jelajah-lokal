@@ -31,6 +31,7 @@ from app.schemas import (
     body_text,
     meaningful_words,
 )
+from app.services import search_index
 
 TITLE_MIN, TITLE_MAX = 10, 120
 EXCERPT_MIN = 50
@@ -224,7 +225,9 @@ async def publish(db: AsyncSession, principal: Principal, article_id: UUID, revi
     media_ids = collect_media_ids(article.cover_media_id, data['body'])
     await sync_media_references(db, article_id=None, snapshot_id=snapshot.id, media_ids=media_ids)
     await db.flush()
+    await search_index.add_snapshot(db, snapshot, replaces=old_snapshot)
     if old_snapshot is not None:
+        # Takes the old search sections with it (cascade), as unpublish does.
         await db.delete(old_snapshot)
     return draft_dto(article, snapshot)
 
@@ -238,7 +241,7 @@ async def unpublish(db: AsyncSession, principal: Principal, article_id: UUID, re
     article.updated_at = now()
     await db.flush()
     if old_snapshot_id:
-        # Unpublished snapshots are dead data; their media references cascade with them.
+        # Unpublished snapshots are dead data; their media references and search sections cascade with them.
         await db.execute(sa_delete(PublishedSnapshot).where(PublishedSnapshot.id == old_snapshot_id))
     return draft_dto(article, None)
 
