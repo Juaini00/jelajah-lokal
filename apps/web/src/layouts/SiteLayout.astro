@@ -9,22 +9,31 @@ import '@fontsource/newsreader/latin-500.css';
 import '@fontsource/newsreader/latin-400-italic.css';
 import '../styles/global.css';
 import { canonical, indexable, jsonLd } from '../lib/server/seo';
+import { GITHUB_URL, MAKER } from '../lib/maker';
 import { safeImage } from '../lib/urls';
 import { ClientRouter } from 'astro:transitions';
 interface Props {
   title: string; description: string; path?: string; image?: string;
   imageAlt?: string; article?: boolean; publishedAt?: string; updatedAt?: string;
-  structuredData?: unknown; noindex?: boolean;
+  structuredData?: unknown; noindex?: boolean; lang?: 'id' | 'en';
+  /** Paths of the same page in each language. */
+  translations?: { id: string; en: string };
 }
-const { title, description, path = Astro.url.pathname, image, imageAlt, article = false, publishedAt, updatedAt, structuredData, noindex = false } = Astro.props;
+const { title, description, path = Astro.url.pathname, image, imageAlt, article = false, publishedAt, updatedAt, structuredData, noindex = false, lang = 'id', translations } = Astro.props;
+const HOW = { id: '/cara-dibuat', en: '/en/how-it-works' };
 const url = canonical(path);
 const ogImage = safeImage(image);
 const robots = noindex || !indexable() ? 'noindex, nofollow' : 'index, follow';
 // The homepage is the guide front door, so "Panduan" is the active section there too.
-const active = Astro.url.pathname === '/' || Astro.url.pathname.startsWith('/panduan') ? 'panduan' : Astro.url.pathname === '/tentang' ? 'tentang' : '';
+const active = Astro.url.pathname === '/' || Astro.url.pathname.startsWith('/panduan') ? 'panduan' : Astro.url.pathname === '/tentang' ? 'tentang' : path === HOW[lang] ? 'how' : '';
+// The guides and /tentang exist only in Indonesian.
+const away = lang === 'en' ? 'id' : undefined;
+const t = lang === 'en'
+  ? { skip: 'Skip to content', home: 'home', main: 'Main navigation', footer: 'Footer navigation', guides: 'Guides', about: 'About', how: 'How it works', tagline: ['Notes on travel, food and culture.', 'Getting to know what is near, more deeply.'], note: 'Portfolio project, not a travel service.', by: 'Made by', photos: 'Photo credits are listed in every guide' }
+  : { skip: 'Langsung ke isi', home: 'Beranda', main: 'Navigasi utama', footer: 'Navigasi footer', guides: 'Panduan', about: 'Tentang', how: 'Cara dibuat', tagline: ['Catatan perjalanan, rasa, dan budaya.', 'Untuk mengenal yang dekat, lebih dalam.'], note: 'Proyek portfolio, bukan layanan wisata.', by: 'Dibuat oleh', photos: 'Kredit foto tercantum pada setiap panduan' };
 ---
 <!doctype html>
-<html lang="id">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -33,7 +42,8 @@ const active = Astro.url.pathname === '/' || Astro.url.pathname.startsWith('/pan
     <meta name="description" content={description} />
     <meta name="robots" content={robots} />
     <link rel="canonical" href={url} />
-    <meta property="og:locale" content="id_ID" />
+    {translations && <><link rel="alternate" hreflang="id" href={canonical(translations.id)} /><link rel="alternate" hreflang="en" href={canonical(translations.en)} /><link rel="alternate" hreflang="x-default" href={canonical(translations.en)} /></>}
+    <meta property="og:locale" content={lang === 'en' ? 'en_US' : 'id_ID'} />
     <meta property="og:site_name" content="Jelajah Lokal" />
     <meta property="og:type" content={article ? 'article' : 'website'} />
     <meta property="og:title" content={title} />
@@ -50,22 +60,23 @@ const active = Astro.url.pathname === '/' || Astro.url.pathname.startsWith('/pan
     <ClientRouter />
   </head>
   <body>
-    <a class="skip-link" href="#main">Langsung ke isi</a>
+    <a class="skip-link" href="#main">{t.skip}</a>
     <div class="wrap">
       <header class="header">
-        <a href="/" class="brand" aria-label="Jelajah Lokal — Beranda">jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i></a>
-        <nav class="nav" aria-label="Navigasi utama">
-          <a href="/panduan" class:list={{ active: active === 'panduan' }} aria-current={active === 'panduan' ? 'page' : undefined}>Panduan</a>
-          <a href="/tentang" class:list={{ active: active === 'tentang' }} aria-current={active === 'tentang' ? 'page' : undefined}>Tentang</a>
+        <a href="/" class="brand" aria-label={`Jelajah Lokal — ${t.home}`}>jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i></a>
+        <nav class="nav" aria-label={t.main}>
+          <a href="/panduan" hreflang={away} class:list={{ active: active === 'panduan' }} aria-current={active === 'panduan' ? 'page' : undefined}>{t.guides}</a>
+          <a href="/tentang" hreflang={away} class:list={{ active: active === 'tentang' }} aria-current={active === 'tentang' ? 'page' : undefined}>{t.about}</a>
+          <a href={HOW[lang]} class:list={{ active: active === 'how' }} aria-current={active === 'how' ? 'page' : undefined}>{t.how}</a>
         </nav>
       </header>
       <main id="main" tabindex="-1"><slot /></main>
       <footer class="footer">
         <div class="footer-top">
-          <div><a href="/" class="brand">jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i></a><p>Catatan perjalanan, rasa, dan budaya.<br />Untuk mengenal yang dekat, lebih dalam.</p></div>
-          <nav class="nav" aria-label="Navigasi footer"><a href="/panduan">Panduan</a><a href="/tentang">Tentang</a></nav>
+          <div><a href="/" class="brand">jelajah<span>lokal</span><i class="brand-dot" aria-hidden="true"></i></a><p>{t.tagline[0]}<br />{t.tagline[1]}</p></div>
+          <nav class="nav" aria-label={t.footer}><a href="/panduan" hreflang={away}>{t.guides}</a><a href="/tentang" hreflang={away}>{t.about}</a><a href={HOW[lang]}>{t.how}</a></nav>
         </div>
-        <div class="footer-bottom"><span>© {new Date().getUTCFullYear()} Jelajah Lokal · Proyek portfolio, bukan layanan wisata.</span><a href="/tentang#fotografi">Kredit foto tercantum pada setiap panduan</a></div>
+        <div class="footer-bottom"><span>© {new Date().getUTCFullYear()} Jelajah Lokal · {t.note}</span><span>{t.by} <a href={lang === 'en' ? `${HOW.en}#maker` : '/tentang#pembuat'}>{MAKER}</a> · <a href={GITHUB_URL} rel="me">GitHub</a></span><a href="/tentang#fotografi">{t.photos}</a></div>
       </footer>
     </div>
   </body>

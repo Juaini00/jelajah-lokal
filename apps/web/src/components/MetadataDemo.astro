@@ -1,0 +1,88 @@
+---
+import type { DemoText } from '../lib/how-it-works';
+import { DEMO_CURRENT, DEMO_DRAFT, DEMO_FIELDS, DEMO_SUGGESTION } from '../lib/metadata-demo';
+interface Props { text: DemoText }
+const { text: t } = Astro.props;
+---
+<div class="demo" data-demo data-ready={t.ready} data-applied={t.applied} data-none={t.none} data-changed={t.changed} data-unchanged={t.unchanged} data-suggestion={t.suggestion} data-after={t.after}>
+  <div class="demo-head"><span class="sample sample-ok">{t.badge}</span><p>{t.note}</p></div>
+  <div class="demo-draft">
+    <span class="eyebrow">{t.draft} · {DEMO_DRAFT.words} {t.words}</span>
+    <h3 lang="id">{DEMO_DRAFT.title}</h3>
+    <p lang="id">{DEMO_DRAFT.body} […]</p>
+  </div>
+  <div role="group" aria-label={t.group}>
+    {DEMO_FIELDS.map(field => (
+      <div class="demo-field" data-field={field}>
+        <h4>{t.fields[field]}<span class="demo-state" data-state></span></h4>
+        <div class="demo-pair">
+          <div><span class="demo-k">{t.before}</span><p lang="id">{DEMO_CURRENT[field]}</p></div>
+          <div class="demo-new" data-new>
+            <span class="demo-k" data-new-label>{t.suggestion}</span>
+            <p lang="id" data-new-text>{DEMO_SUGGESTION[field]}</p>
+            <label class="demo-choice" hidden data-choice><input type="checkbox" value={field} checked /><span>{t.choose}<span class="visually-hidden">: {t.fields[field]}</span></span></label>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+  <div class="demo-actions">
+    <button type="button" class="button" data-suggest hidden>{t.suggest}</button>
+    <button type="button" class="button" data-apply hidden>{t.apply}</button>
+    <button type="button" class="button secondary" data-reset hidden>{t.reset}</button>
+    <p class="demo-status" role="status" data-status></p>
+  </div>
+  <p class="demo-live" data-live>{t.live}</p>
+  <noscript><p class="demo-live">{t.noscript}</p></noscript>
+</div>
+
+<script>
+  import { applySelection, DEMO_CURRENT, DEMO_SUGGESTION, type DemoField } from '../lib/metadata-demo';
+
+  // Without scripting the current text and the suggestion are both visible. This turns them into three steps.
+  document.addEventListener('astro:page-load', () => {
+    const demo = document.querySelector<HTMLElement>('[data-demo]');
+    if (!demo) return;
+    const one = <T extends HTMLElement>(name: string, root: ParentNode = demo) => root.querySelector<T>(`[data-${name}]`)!;
+    const rows = Array.from(demo.querySelectorAll<HTMLElement>('[data-field]'));
+    const [suggest, apply, reset, status, live] = ['suggest', 'apply', 'reset', 'status', 'live'].map(name => one<HTMLButtonElement>(name));
+
+    const show = (step: 'draft' | 'choose' | 'done') => {
+      suggest.hidden = step !== 'draft';
+      apply.hidden = step !== 'choose';
+      reset.hidden = step === 'draft';
+      live.hidden = step !== 'done';
+      status.textContent = step === 'choose' ? demo.dataset.ready! : '';
+      for (const row of rows) {
+        one('new', row).hidden = step === 'draft';
+        one('choice', row).hidden = step !== 'choose';
+        one('new-label', row).textContent = step === 'done' ? demo.dataset.after! : demo.dataset.suggestion!;
+        if (step === 'done') continue;
+        one('state', row).textContent = '';
+        row.classList.remove('is-kept');
+        one('new-text', row).textContent = DEMO_SUGGESTION[row.dataset.field as DemoField];
+      }
+    };
+
+    const inputs = rows.map(row => row.querySelector<HTMLInputElement>('input')!);
+    suggest.addEventListener('click', () => { show('choose'); inputs[0].focus({ preventScroll: true }); });
+    reset.addEventListener('click', () => { inputs.forEach(input => { input.checked = true; }); show('draft'); suggest.focus(); });
+    apply.addEventListener('click', () => {
+      const selected = inputs.filter(input => input.checked).map(input => input.value as DemoField);
+      if (!selected.length) { status.textContent = demo.dataset.none!; inputs[0].focus(); return; }
+      const result = applySelection(DEMO_CURRENT, DEMO_SUGGESTION, selected);
+      show('done');
+      for (const row of rows) {
+        const field = row.dataset.field as DemoField;
+        const changed = selected.includes(field);
+        one('new-text', row).textContent = result[field];
+        one('state', row).textContent = changed ? demo.dataset.changed! : demo.dataset.unchanged!;
+        row.classList.toggle('is-kept', !changed);
+      }
+      const names = rows.filter(row => selected.includes(row.dataset.field as DemoField)).map(row => row.querySelector('h4')!.firstChild!.textContent);
+      status.textContent = demo.dataset.applied!.replace('{fields}', names.join(', '));
+      reset.focus({ preventScroll: true });
+    });
+    show('draft');
+  });
+</script>

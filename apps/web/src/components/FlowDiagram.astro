@@ -1,0 +1,47 @@
+---
+import type { DiagramLabels } from '../lib/how-it-works';
+interface Props { labels: DiagramLabels; alt: string }
+const { labels: l, alt } = Astro.props;
+type Box = { x: number; y: number; w: number; h: number; text: string; main?: boolean };
+type Line = { d: string; label?: string; x?: number; y?: number; anchor?: 'start' | 'middle' };
+// Two layouts of the same diagram, so the text stays readable on phones. CSS shows one of them.
+const layouts: { id: string; width: number; height: number; size: number; boxes: Box[]; lines: Line[] }[] = [
+  {
+    id: 'wide', width: 720, height: 300, size: 14,
+    boxes: [
+      { x: 1, y: 20, w: 110, h: 52, text: l.reader }, { x: 1, y: 124, w: 110, h: 52, text: l.editor }, { x: 1, y: 228, w: 110, h: 52, text: l.agent },
+      { x: 168, y: 20, w: 96, h: 52, text: l.astro }, { x: 420, y: 20, w: 110, h: 260, text: l.api, main: true },
+      { x: 599, y: 20, w: 120, h: 52, text: l.postgres }, { x: 599, y: 124, w: 120, h: 52, text: l.cloudinary }, { x: 599, y: 228, w: 120, h: 52, text: l.gemini },
+    ],
+    lines: [
+      { d: 'M111 46H160' }, { d: 'M264 46H412', label: l.published, x: 338, y: 36 }, { d: 'M111 150H412', label: l.publish, x: 262, y: 140 }, { d: 'M111 254H412', label: l.propose, x: 262, y: 244 },
+      { d: 'M530 46H591' }, { d: 'M530 150H591' }, { d: 'M530 254H591' },
+    ],
+  },
+  {
+    id: 'tall', width: 320, height: 400, size: 13,
+    boxes: [
+      { x: 1, y: 1, w: 94, h: 44, text: l.reader }, { x: 113, y: 93, w: 94, h: 44, text: l.editor }, { x: 225, y: 93, w: 94, h: 44, text: l.agent }, { x: 1, y: 93, w: 94, h: 44, text: l.astro },
+      { x: 1, y: 240, w: 318, h: 54, text: l.api, main: true },
+      { x: 1, y: 350, w: 98, h: 44, text: l.postgres }, { x: 111, y: 350, w: 98, h: 44, text: l.cloudinary }, { x: 221, y: 350, w: 98, h: 44, text: l.gemini },
+    ],
+    lines: [
+      { d: 'M48 45V85' }, { d: 'M48 137V232', label: l.published, x: 48, y: 170 }, { d: 'M160 137V232', label: l.publish, x: 160, y: 190 }, { d: 'M272 137V232', label: l.propose, x: 268, y: 210 },
+      { d: 'M50 294V342' }, { d: 'M160 294V342' }, { d: 'M270 294V342' },
+    ],
+  },
+];
+---
+<div class="flow-diagram">
+  {layouts.map(layout => (
+    <svg class={`flow-${layout.id}`} viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-labelledby={`flow-${layout.id}-alt`} font-size={layout.size}>
+      <title id={`flow-${layout.id}-alt`}>{alt}</title>
+      <defs><marker id={`flow-${layout.id}-arrow`} viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" class="flow-head" /></marker></defs>
+      <g aria-hidden="true">
+        {layout.lines.map(line => <path class="flow-line" d={line.d} marker-end={`url(#flow-${layout.id}-arrow)`} />)}
+        {layout.boxes.map(box => <g class:list={['flow-box', { main: box.main }]}><rect x={box.x} y={box.y} width={box.w} height={box.h} rx="4" /><text x={box.x + box.w / 2} y={box.y + box.h / 2} text-anchor="middle" dominant-baseline="central">{box.text}</text></g>)}
+        {layout.lines.filter(line => line.label).map(line => <text class="flow-label" x={line.x} y={line.y} text-anchor="middle" font-size={layout.size - 2}>{line.label}</text>)}
+      </g>
+    </svg>
+  ))}
+</div>

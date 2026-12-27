@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { applySecurityHeaders } from '../src/lib/server/security.ts';
 
 // Astro's sources import each other without file extensions.
-registerHooks({ resolve: (specifier, context, next) => next(/^\.\.?\/.*\/[a-z]+$/.test(specifier) && context.parentURL?.endsWith('.ts') ? `${specifier}.ts` : specifier, context) });
+registerHooks({ resolve: (specifier, context, next) => next(/^\.\.?\/[a-z/]+$/.test(specifier) && context.parentURL?.endsWith('.ts') ? `${specifier}.ts` : specifier, context) });
 
 let respond;
 let GET;
