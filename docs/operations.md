@@ -36,6 +36,58 @@ pg_restore --clean --if-exists --no-owner -d "$DATABASE_DIRECT_URL" jelajah-prod
 uv run --directory apps/api alembic upgrade head
 ```
 
+## Move the database to another Neon region
+
+A Neon project cannot change region, so this creates a new project next to the API (`us-east-1`) and copies the data. **First confirm the current region in the Neon console**; skip all of this if the project is already in a US East region. Only the owner can run these steps. Expect the editor to be read-only for the duration; readers are not affected.
+
+The copy, restore, freeze and verification commands below were rehearsed on local PostgreSQL 18.3. They have not been run against Neon.
+
+Prepare a shell without saving secrets in its history. `OLD_DIRECT_URL` and `NEW_DIRECT_URL` are the **direct** URLs (host without `-pooler`).
+
+```bash
+read -rs OLD_DIRECT_URL && export OLD_DIRECT_URL
+read -rs NEW_DIRECT_URL && export NEW_DIRECT_URL
+```
+
+1. **Create the new project** in the Neon console: AWS US East (N. Virginia), the same PostgreSQL major version as the old one. Your local `pg_dump` must be that version or newer (`pg_dump --version`).
+2. **Freeze writes** on the old database, then turn MCP off. Changing that variable also redeploys the API, so its pooled connections pick the freeze up. Reads keep working; saving, publishing and logging in return 503.
+   ```bash
+   psql "$OLD_DIRECT_URL" -c "ALTER DATABASE <old_db_name> SET default_transaction_read_only = on"
+   uv run --directory apps/api fastapi cloud env set MCP_ENABLED false
+   ```
+   Check that saving a draft in the editor now fails before continuing.
+3. **Back up** the old database and keep the file outside the repository.
+   ```bash
+   pg_dump "$OLD_DIRECT_URL" --format=custom --no-owner --no-privileges --file="$HOME/jelajah-move.dump"
+   ```
+4. **Restore** into the new, empty database.
+   ```bash
+   pg_restore --no-owner --no-privileges --exit-on-error -d "$NEW_DIRECT_URL" "$HOME/jelajah-move.dump"
+   ```
+5. **Compare** every table: row counts and a checksum. The script only reads and never prints a connection string. Do not continue unless it ends with "All tables match."
+   ```bash
+   SOURCE_DATABASE_URL="$OLD_DIRECT_URL" TARGET_DATABASE_URL="$NEW_DIRECT_URL" \
+     uv run --directory apps/api python -m scripts.verify_database
+   ```
+6. **Run Alembic** on the new database. It should have nothing to do.
+   ```bash
+   DATABASE_URL="$NEW_DIRECT_URL" uv run --directory apps/api alembic upgrade head
+   ```
+7. **Switch the API.** Note the current values first; you need them to go back. `DATABASE_URL` takes the new **pooled** URL, `DATABASE_DIRECT_URL` the new direct one. The second command redeploys.
+   ```bash
+   uv run --directory apps/api fastapi cloud env set DATABASE_DIRECT_URL --value-stdin --secret --no-redeploy
+   uv run --directory apps/api fastapi cloud env set DATABASE_URL --value-stdin --secret
+   ```
+8. **Verify** `/readyz`, the home page, one article, an editor login, and saving a draft. Set `MCP_ENABLED` back to `true`. Repeat the timings in `docs/performance.md`.
+
+**Going back.** The old database is untouched. Set both variables to the old values and lift the freeze. Anything saved in the new database since the switch is missing from the old one, so go back before editing resumes, or copy those edits by hand.
+
+```bash
+psql "$OLD_DIRECT_URL" -c "SET default_transaction_read_only = off" -c "ALTER DATABASE <old_db_name> RESET default_transaction_read_only"
+```
+
+Keep the old project, still frozen, for at least 7 stable days. Then take one last backup before deleting it.
+
 ## Migration rollback
 
 Alembic migrations are reversible only to the extent each revision implements `downgrade()`. Before rolling back:

@@ -12,7 +12,7 @@ Observed after deploy: `/healthz` 200, `/readyz` 200, public articles API return
 
 Production secrets generated for this deploy (`API_CONTENT_TOKEN`, `ADMIN_SESSION_SECRET`, `MCP_API_KEY`) and the production admin login live only in `.private/` (git-ignored) and in the platforms' secret env vars.
 
-**Known latency:** API (us-east-1) talks to Neon in ap-southeast-1, so DB-bound requests take seconds. Moving the Neon project to a US East region (or the app closer to the DB) is the fix.
+**Database region:** this document recorded Neon in ap-southeast-1 on 2026-10-07. Timings on 2026-12-27 contradict that (see `docs/performance.md`), so check the region in the Neon console before planning a move. If the database really is far from the API, follow "Move the database to another Neon region" in `docs/operations.md`.
 
 ### Redeploy
 
@@ -97,4 +97,4 @@ No separate deployment step — Cloudinary is a managed SaaS accessed via `CLOUD
 ## Open items
 
 - Custom domain (optional): `fastapi cloud domains` / Vercel domains; update `API_PUBLIC_URL`, `ADMIN_ALLOWED_ORIGINS`, `MCP_ALLOWED_HOSTS` and `SITE_URL` accordingly.
-- Region alignment between FastAPI Cloud and Neon (see Known latency).
+- Confirm the Neon region (see Database region).
