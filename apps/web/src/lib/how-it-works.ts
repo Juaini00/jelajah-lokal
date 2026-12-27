@@ -133,7 +133,7 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
         ['Skor Performance Lighthouse beranda, ponsel', '88', '94 dan 99'],
       ],
       counts: [
-        { value: '82', label: 'tes backend' },
+        { value: '83', label: 'tes backend' },
         { value: '148', label: 'tes alur API dari luar' },
         { value: '32', label: 'tes situs pembaca' },
         { value: '5', label: 'tool MCP redaksi' },
@@ -285,7 +285,7 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
         ['Lighthouse mobile Performance score, home page', '88', '94 and 99'],
       ],
       counts: [
-        { value: '82', label: 'backend tests' },
+        { value: '83', label: 'backend tests' },
         { value: '148', label: 'API tests from the outside' },
         { value: '32', label: 'reader site tests' },
         { value: '5', label: 'editorial MCP tools' },

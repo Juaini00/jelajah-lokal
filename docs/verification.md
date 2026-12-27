@@ -111,13 +111,14 @@ Not checked: real Gemini, real uploads and real error tracking with the December
 
 | Check | Result |
 |---|---|
-| Backend tests, on pgvector 0.8.7 and PostgreSQL 18 | 82 passed |
+| Backend tests, on pgvector 0.8.7 and PostgreSQL 18 | 83 passed |
 | Reader site tests | 32 passed |
 | Bruno, with the CI test doubles | 88 requests, 148 tests, 123 assertions passed |
 | Migration 0003 up, down to 0002, and up again on an empty database | Passed |
 | `/panduan` and `/cari` (results, nothing found, invalid) at 360 and 1280px | No horizontal scroll |
 | Search from the box on `/panduan`, then opening the first result | Lands on the matching section |
 | Claude Code connecting to a local `/mcp-public/` | Connected |
+| Editorial `/mcp/` with a valid key, on a host listed in `MCP_ALLOWED_HOSTS` | 200. It was 421 before the fix: the server ignored the setting and only accepted localhost |
 | Quality on 60 questions, words only | [evals/search](../evals/search/README.md) |
 
-Not checked: real Gemini embeddings, so neither the quality nor the threshold of search by meaning; the migration and pgvector on Neon; the reader MCP on FastAPI Cloud.
+Not checked: real Gemini embeddings, so neither the quality nor the threshold of search by meaning; the migration and pgvector on Neon; either MCP server on FastAPI Cloud.

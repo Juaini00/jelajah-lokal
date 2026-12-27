@@ -166,6 +166,8 @@ Point an MCP client at your own deployment, for example in Claude Code's `.mcp.j
 }
 ```
 
+The server answers 421 when the host it is called by is not in `MCP_ALLOWED_HOSTS`; the default lists port 8000 only.
+
 The live instance's key is not public; run your own backend and set `MCP_API_KEY` in `.env`.
 
 ### Reader MCP

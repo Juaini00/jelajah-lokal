@@ -29,7 +29,6 @@ The API on FastAPI Cloud is deployed by hand. Run migrations 0002 and 0003 first
 
 - Live runs with real Gemini, real uploads and real error tracking have not been repeated since the December changes; tests use doubles.
 - Search by meaning has not run with the real Gemini service: its threshold is a placeholder and there are no quality numbers ([evals/search](../evals/search/README.md)).
-- The editorial MCP server ignores `MCP_ALLOWED_HOSTS`: with a valid key it answers 421 on any host other than localhost. Reproduced locally on 2026-12-27; the live server was not tried with its key.
 - The Neon region is unconfirmed ([deployment.md](deployment.md)).
 - The contract says the AI token count includes the instructions and schema; the code counts the article text only.
 - `apply` compares revisions but does not lock the request and draft rows, as the contract asks.

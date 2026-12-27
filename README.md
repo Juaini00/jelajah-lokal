@@ -57,7 +57,7 @@ Every step by hand: [docs/development.md](docs/development.md).
 
 | What | Command | Size on 27 December 2026 |
 |---|---|---|
-| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 82 tests |
+| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 83 tests |
 | API from the outside (Bruno) | `pnpm api:acceptance` ([setup](docs/development.md#api-acceptance-tests-bruno)) | 148 tests in 88 requests |
 | Reader site | `pnpm test:web` | 32 tests |
 | Types | `pnpm check` | |
