@@ -83,14 +83,16 @@ class ImageBlock(DTO):
 Block = Annotated[Paragraph | Heading | Quote | ListBlock | ImageBlock, Field(discriminator='type')]
 
 
+def inline_text(nodes: list[dict]) -> str:
+    return ''.join(n.get('text', '') if n['type'] == 'text' else inline_text(n['children']) for n in nodes)
+
+
 def body_text(body: list[dict]) -> str:
-    def inline(nodes):
-        return ''.join(n.get('text', '') if n['type'] == 'text' else inline(n['children']) for n in nodes)
     parts = []
     for block in body:
         if block['type'] == 'image':
             continue
-        parts.extend(inline(nodes) for nodes in (block['items'] if block['type'] == 'list' else [block['children']]))
+        parts.extend(inline_text(nodes) for nodes in (block['items'] if block['type'] == 'list' else [block['children']]))
     return '\n'.join(parts)
 
 
@@ -280,6 +282,29 @@ class PublicCategory(PublicName):
 
 class PublicCategoryList(DTO):
     data: list[PublicCategory]
+
+
+class SearchSection(DTO):
+    heading: str
+    anchor: str
+
+
+class SearchHit(DTO):
+    slug: str
+    title: str
+    category: PublicName
+    section: SearchSection | None
+    snippet: str
+
+
+class SearchMeta(DTO):
+    query: str
+    mode: Literal['hybrid', 'text']
+
+
+class PublicSearch(DTO):
+    data: list[SearchHit]
+    meta: SearchMeta
 
 
 class PublicTag(PublicName):

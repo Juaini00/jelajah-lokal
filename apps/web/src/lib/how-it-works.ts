@@ -15,6 +15,8 @@ export interface HowItWorks {
   video: { heading: string; label: string };
   bugs: { eyebrow: string; heading: string; intro: string; labels: { symptom: string; cause: string; fix: string; test: string }; items: { title: string; symptom: string; cause: string; fix: string; test: string; links: { label: string; href: string }[] }[]; more: string };
   numbers: { eyebrow: string; heading: string; intro: string; columns: [string, string, string]; rows: [string, string, string][]; counts: { value: string; label: string }[]; note: string; link: string };
+  search: { eyebrow: string; heading: string; body: string[]; tryIt: string; columns: [string, string, string, string]; rows: [string, string, string, string][]; explain: string; failedTitle: string; failed: { query: string; result: string }[]; note: string; link: string };
+  mcp: { eyebrow: string; heading: string; body: string; status: string; steps: string[]; command: string; tools: string[] };
   limits: { eyebrow: string; heading: string; missingTitle: string; missing: string[]; nextTitle: string; next: string[] };
   maker: { eyebrow: string; heading: string; body: string; code: string };
 }
@@ -131,13 +133,49 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
         ['Skor Performance Lighthouse beranda, ponsel', '88', '94 dan 99'],
       ],
       counts: [
-        { value: '58', label: 'tes backend' },
-        { value: '148', label: 'tes alur API dari luar' },
-        { value: '35', label: 'tes situs pembaca' },
-        { value: '5', label: 'tool MCP' },
+        { value: '85', label: 'tes backend' },
+        { value: '151', label: 'tes alur API dari luar' },
+        { value: '45', label: 'tes situs pembaca' },
+        { value: '5', label: 'tool MCP redaksi' },
       ],
       note: 'Waktu respons diukur dari pantai timur Amerika Serikat, jadi pembaca di Indonesia akan mendapat angka yang lebih besar. *Diukur di komputer lokal.',
       link: 'Cara mengukur dan semua hasilnya',
+    },
+    search: {
+      eyebrow: 'Pencarian', heading: 'Lebih baik kosong daripada dipaksakan.',
+      body: [
+        'Kotak cari mencocokkan kata-katamu dengan setiap bagian artikel, lalu membawamu langsung ke bagian itu. Kalau tidak ada yang cukup dekat, situs ini bilang tidak ditemukan. Tidak ada jawaban yang ditulis AI.',
+        'Dua cara mencari bekerja bersama: kata yang sama atau mirip di PostgreSQL, dan kedekatan makna lewat embedding Gemini. Kalau Gemini gagal atau jatah hariannya habis, pencarian kata tetap jalan.',
+      ],
+      tryIt: 'Coba cari panduan',
+      columns: ['Cara mencari', 'Ketemu di 3 teratas', 'MRR', 'Salah memberi hasil'],
+      rows: [
+        ['Kata saja', '19 dari 22', '0,86', '1 dari 8'],
+        ['Makna saja', 'belum diuji', 'belum diuji', 'belum diuji'],
+        ['Gabungan', 'belum diuji', 'belum diuji', 'belum diuji'],
+      ],
+      explain: 'Diuji dengan 60 pertanyaan pada 10 artikel: 30 untuk memilih ambang, 30 lainnya hanya untuk menguji. Tabel ini memakai 30 pertanyaan uji, termasuk 8 yang memang tidak punya jawaban. Pada 30 pertanyaan pertama hasilnya lebih rendah: 14 dari 22 ketemu. MRR mendekati 1 kalau artikel yang benar muncul paling atas.',
+      failedTitle: 'Yang masih gagal dengan pencarian kata',
+      failed: [
+        { query: 'budaya suku Batak', result: 'Tidak menemukan artikel Danau Toba.' },
+        { query: 'makanan yang ditusuk dan dibakar', result: 'Tidak menemukan artikel sate.' },
+        { query: 'kalau ditolak warga harus gimana', result: 'Tidak menemukan artikel tentang bertamu.' },
+        { query: 'harga tiket pesawat ke Bali', result: 'Menampilkan artikel Kota Tua, padahal seharusnya kosong.' },
+      ],
+      note: 'Pencarian makna belum diuji dengan Gemini sungguhan, jadi angkanya belum ada.',
+      link: 'Semua pertanyaan dan cara mengujinya',
+    },
+    mcp: {
+      eyebrow: 'Untuk agen AI', heading: 'Baca panduan dari Claude Code.',
+      body: 'Selain server MCP untuk redaksi, ada server kedua untuk pembaca. Server ini hanya bisa mencari dan membaca artikel yang sudah terbit, tanpa kunci.',
+      status: 'Server publik ini belum dinyalakan di situs ini. Untuk mencobanya sekarang, jalankan proyeknya di komputermu.',
+      steps: [
+        'Siapkan proyeknya sesuai README, lalu isi MCP_PUBLIC_ENABLED=true di berkas .env.',
+        'Jalankan proyeknya, lalu hubungkan Claude Code dengan perintah di bawah.',
+        'Buka Claude Code dan minta, misalnya: "Cari panduan tentang pasar pagi di Jelajah Lokal."',
+      ],
+      command: 'claude mcp add --transport http jelajah-lokal http://127.0.0.1:8000/mcp-public/',
+      tools: ['search_guides: mencari panduan, paling banyak 5 hasil', 'read_guide: membaca satu panduan yang terbit'],
     },
     limits: {
       eyebrow: 'Batasan', heading: 'Yang belum ada.',
@@ -151,7 +189,7 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
       ],
       nextTitle: 'Berikutnya',
       next: [
-        'Pencarian berdasarkan makna: "tempat tenang untuk pagi hari" menemukan artikel danau, walaupun katanya berbeda.',
+        'Menguji pencarian makna dengan Gemini sungguhan, lalu menyalakannya.',
         'Tes otomatis di peramban dan evaluasi mutu usulan AI.',
       ],
     },
@@ -246,13 +284,49 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
         ['Lighthouse mobile Performance score, home page', '88', '94 and 99'],
       ],
       counts: [
-        { value: '58', label: 'backend tests' },
-        { value: '148', label: 'API tests from the outside' },
-        { value: '35', label: 'reader site tests' },
-        { value: '5', label: 'MCP tools' },
+        { value: '85', label: 'backend tests' },
+        { value: '151', label: 'API tests from the outside' },
+        { value: '45', label: 'reader site tests' },
+        { value: '5', label: 'editorial MCP tools' },
       ],
       note: 'Response times were measured from the US East coast, so readers in Indonesia will see higher numbers. *Measured on a local machine.',
       link: 'How it was measured, and every result',
+    },
+    search: {
+      eyebrow: 'Search', heading: 'Better empty than forced.',
+      body: [
+        'The search box compares your words with every section of every article, and takes you straight to that section. When nothing is close enough, the site says so. No answer is written by AI.',
+        'Two methods work together: the same or similar words in PostgreSQL, and closeness in meaning through Gemini embeddings. If Gemini fails or its daily allowance is used up, word search keeps working.',
+      ],
+      tryIt: 'Try the search (in Indonesian)',
+      columns: ['Method', 'Found in the top 3', 'MRR', 'Result where none exists'],
+      rows: [
+        ['Words only', '19 of 22', '0.86', '1 of 8'],
+        ['Meaning only', 'not tested yet', 'not tested yet', 'not tested yet'],
+        ['Combined', 'not tested yet', 'not tested yet', 'not tested yet'],
+      ],
+      explain: 'Tested with 60 questions on 10 articles: 30 to choose the threshold, the other 30 only for testing. This table uses the 30 test questions, 8 of which have no answer on purpose. The first 30 did worse: 14 of 22 found. MRR gets close to 1 when the right article comes first.',
+      failedTitle: 'What word search still gets wrong',
+      failed: [
+        { query: 'budaya suku Batak', result: '"Batak culture": does not find the Lake Toba article.' },
+        { query: 'makanan yang ditusuk dan dibakar', result: '"Food that is skewered and grilled": does not find the satay article.' },
+        { query: 'kalau ditolak warga harus gimana', result: '"What if residents say no": does not find the article about visiting politely.' },
+        { query: 'harga tiket pesawat ke Bali', result: '"Flight prices to Bali": shows the Jakarta Old Town article, but should be empty.' },
+      ],
+      note: 'Search by meaning has not been tested with the real Gemini service yet, so there are no numbers for it.',
+      link: 'All questions, and how they are tested',
+    },
+    mcp: {
+      eyebrow: 'For AI agents', heading: 'Read the guides from Claude Code.',
+      body: 'Next to the MCP server for editors there is a second one for readers. It can only search and read published articles, and needs no key.',
+      status: 'This public server is not switched on for this site yet. To try it now, run the project on your own computer.',
+      steps: [
+        'Set the project up as the README describes, then put MCP_PUBLIC_ENABLED=true in the .env file.',
+        'Start the project, then connect Claude Code with the command below.',
+        'Open Claude Code and ask, for example: "Find a guide about morning markets in Jelajah Lokal."',
+      ],
+      command: 'claude mcp add --transport http jelajah-lokal http://127.0.0.1:8000/mcp-public/',
+      tools: ['search_guides: search the guides, at most 5 results', 'read_guide: read one published guide'],
     },
     limits: {
       eyebrow: 'Limits', heading: 'What is still missing.',
@@ -266,7 +340,7 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
       ],
       nextTitle: 'Next',
       next: [
-        'Search by meaning: "a quiet place for the morning" finds the article about a lake, even though the words differ.',
+        'Testing search by meaning with the real Gemini service, then switching it on.',
         'Automated browser tests, and an evaluation of the AI suggestions.',
       ],
     },
@@ -280,3 +354,4 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
 
 export const VERIFICATION_URL = record;
 export const PERFORMANCE_URL = blob('docs/performance.md');
+export const SEARCH_EVAL_URL = blob('evals/search/README.md');

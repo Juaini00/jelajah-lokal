@@ -1,0 +1,195 @@
+[
+ {
+  "name": "plain, accents and punctuation",
+  "blocks": [
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "Pagi yang pelan"
+     }
+    ]
+   },
+   {
+    "type": "paragraph",
+    "children": [
+     {
+      "type": "text",
+      "text": "Isi."
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "Café & Kopi: “asli”!"
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "  Spasi   ganda "
+     }
+    ]
+   }
+  ],
+  "anchors": [
+   "pagi-yang-pelan",
+   "cafe-kopi-asli",
+   "spasi-ganda"
+  ]
+ },
+ {
+  "name": "duplicates count up across levels",
+  "blocks": [
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "Etika"
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "level": 3,
+    "children": [
+     {
+      "type": "text",
+      "text": "Etika"
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "etika!"
+     }
+    ]
+   }
+  ],
+  "anchors": [
+   "etika",
+   "etika-2",
+   "etika-3"
+  ]
+ },
+ {
+  "name": "no latin letters falls back",
+  "blocks": [
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "日本"
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "—"
+     }
+    ]
+   }
+  ],
+  "anchors": [
+   "bagian",
+   "bagian-2"
+  ]
+ },
+ {
+  "name": "cut at 60 characters",
+  "blocks": [
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "Sebuah judul bagian yang sangat panjang sekali sampai melewati batas enam puluh karakter"
+     }
+    ]
+   }
+  ],
+  "anchors": [
+   "sebuah-judul-bagian-yang-sangat-panjang-sekali-sampai-melewa"
+  ]
+ },
+ {
+  "name": "empty heading has no anchor",
+  "blocks": [
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "   "
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "children": [
+     {
+      "type": "text",
+      "text": "Isi"
+     }
+    ]
+   }
+  ],
+  "anchors": [
+   "isi"
+  ]
+ },
+ {
+  "name": "link text counts",
+  "blocks": [
+   {
+    "type": "heading",
+    "level": 3,
+    "children": [
+     {
+      "type": "text",
+      "text": "Lihat "
+     },
+     {
+      "type": "link",
+      "url": "https://example.com",
+      "children": [
+       {
+        "type": "text",
+        "text": "peta",
+        "bold": true
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "anchors": [
+   "lihat-peta"
+  ]
+ }
+]

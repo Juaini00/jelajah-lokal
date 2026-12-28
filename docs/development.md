@@ -20,7 +20,7 @@ docs/         Architecture, development, operations, deployment, performance, ev
 
 - Node `24.19.0` (see `.nvmrc`) and pnpm `10.33.4` (pinned via `packageManager` in `package.json`)
 - Python `3.13.x` and `uv` for `apps/api`
-- Docker, for the local PostgreSQL 18.3 service
+- Docker, for the local PostgreSQL 18 service with pgvector
 - Bruno CLI (`@usebruno/cli`, installed as a root devDependency) for API acceptance tests
 
 ## Quick setup
@@ -44,7 +44,9 @@ Copy `.env.example` to `.env` at the repo root and fill in real values (Cloudina
 docker compose -f infra/compose.yaml --env-file .env up -d
 ```
 
-This starts a single Postgres 18.3-alpine container on loopback `127.0.0.1:${POSTGRES_PORT:-55438}` with a persistent named volume. Application and test databases (`jelajah` / `jelajah_test` by convention) are separate logical databases on the same server; `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` must point at different databases so tests never touch development data.
+This starts a single PostgreSQL 18 container with pgvector 0.8.7 on loopback `127.0.0.1:${POSTGRES_PORT:-55438}` with a persistent named volume. Application and test databases (`jelajah` / `jelajah_test` by convention) are separate logical databases on the same server; `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` must point at different databases so tests never touch development data.
+
+The image changed from `postgres:18.3-alpine` on 2026-12-27. Alpine and Debian sort text differently, so do not reuse an old volume: with only sample data, remove it with `docker compose -f infra/compose.yaml --env-file .env down --volumes` (this deletes the local database) and run `pnpm local:setup` again. To keep the data, take a `pg_dump` before switching and restore it afterwards.
 
 ## Run database migrations
 
@@ -130,6 +132,16 @@ pnpm api:acceptance   # cd tests/bruno && bru run --env local
 
 The Bruno collection and its `local`/CI environments live under `tests/bruno/` and exercise the routes frozen in `contracts/implementation.md`, including auth, CSRF, media, editorial, and MCP boundaries. Required secrets (`API_CONTENT_TOKEN`, `MCP_API_KEY`, `JELAJAH_TEST_ADMIN_USERNAME`/`PASSWORD`, `JELAJAH_TEST_EDITOR_USERNAME`/`PASSWORD`) must be exported in the shell first and must match a *freshly bootstrapped* admin/editor pair and a backend instance started against an isolated test database — running against the development database will show unrelated failures from prior state (stale quota, pre-existing drafts), not a script defect. CI (`.github/workflows/ci.yml`) starts the API via `uv run --directory apps/api python -m scripts.run_test_harness` instead of `uvicorn app.main:app` — this swaps in a local stand-in for Cloudinary uploads and a deterministic fake Gemini client (`app/testing.py`) for the REST editorial generate/apply routes only, so CI gets real, repeatable AI-assistant coverage (including quota-exhaustion and concurrent-lease scenarios against the real database logic) without calling the actual Gemini API. The MCP server's `generate_metadata` tool always calls the real Gemini client regardless of which app module is served, so MCP generate/apply acceptance is not deterministic under this harness.
 
+## Search
+
+Word search works as soon as an article is published. For articles published before the index existed, run once:
+
+```bash
+uv run --directory apps/api python -m scripts.index_search
+```
+
+Search by meaning also needs `GEMINI_API_KEY` and `SEARCH_SEMANTIC_ENABLED=true`; then run the same command to make the vectors. It can be repeated at any time and retries what failed. Measuring quality: [evals/search/README.md](../evals/search/README.md).
+
 ## Connect an AI agent (MCP)
 
 The API exposes a Streamable HTTP MCP server at `/mcp/`. An agent can work on drafts, but it cannot publish: the server registers exactly five tools and nothing else.
@@ -158,7 +170,19 @@ Point an MCP client at your own deployment, for example in Claude Code's `.mcp.j
 }
 ```
 
+The server answers 421 when the host it is called by is not in `MCP_ALLOWED_HOSTS`; the default lists port 8000 only.
+
 The live instance's key is not public; run your own backend and set `MCP_API_KEY` in `.env`.
+
+### Reader MCP
+
+A second server at `/mcp-public/` lets anyone's agent search and read published guides, without a key. It is off by default. Set `MCP_PUBLIC_ENABLED=true` in `.env`, restart the API, and connect Claude Code:
+
+```bash
+claude mcp add --transport http jelajah-lokal http://127.0.0.1:8000/mcp-public/
+```
+
+Tools: `search_guides` (query of 2–80 characters) and `read_guide` (slug). The server answers 421 when the host it is called by is not in `MCP_ALLOWED_HOSTS`.
 
 ## Security notes
 

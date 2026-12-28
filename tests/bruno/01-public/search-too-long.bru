@@ -1,0 +1,24 @@
+meta {
+  name: GET public search rejects more than 80 characters
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/public/search?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  body: none
+  auth: none
+}
+
+params:query {
+  q: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+}
+
+headers {
+  Authorization: Bearer {{apiContentToken}}
+}
+
+assert {
+  res.status: eq 400
+  res.body.error.code: eq INVALID_REQUEST
+}

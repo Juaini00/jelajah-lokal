@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
@@ -21,7 +21,8 @@ from app.schemas import (
     Media,
     RevisionInput,
 )
-from app.services import content, media
+from app.services import content, media, search_index
+from app.services.embeddings import Embedder, get_embedder
 
 router = APIRouter(prefix='/api/admin', dependencies=[Depends(require_csrf)])
 
@@ -58,8 +59,21 @@ async def delete_article(article_id: UUID, db: AsyncSession = Depends(get_db), p
 
 
 @router.post('/articles/{article_id}/publish', response_model=Data[ArticleDraft])
-async def publish_article(article_id: UUID, payload: RevisionInput, db: AsyncSession = Depends(get_db), principal: Principal = Depends(require_csrf)):
-    return Data(data=await content.publish(db, principal, article_id, payload.revision))
+async def publish_article(
+    article_id: UUID,
+    payload: RevisionInput,
+    background: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    principal: Principal = Depends(require_csrf),
+    settings: Settings = Depends(get_settings),
+    embedder: Embedder | None = Depends(get_embedder),
+):
+    draft = await content.publish(db, principal, article_id, payload.revision)
+    if embedder is not None:
+        # Background tasks run before the session dependency commits, and must only see a publish that is final.
+        await db.commit()
+        background.add_task(search_index.embed_pending, embedder, settings.search_embedding_model)
+    return Data(data=draft)
 
 
 @router.post('/articles/{article_id}/unpublish', response_model=Data[ArticleDraft])

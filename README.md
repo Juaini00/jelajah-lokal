@@ -33,6 +33,7 @@ flowchart LR
 - **Drafts cannot leak.** Publishing stores a fixed snapshot, and the public API reads only snapshots. Editing a draft, or accepting an AI suggestion, never changes the live page.
 - **AI only suggests.** It proposes a summary, a description and tags. The editor picks the fields. There is a daily quota, one AI call at a time, safe retries, and a refusal when the draft changed in the meantime.
 - **Agents get narrow permissions.** The [MCP server](docs/development.md#connect-an-ai-agent-mcp) has exactly five tools. None of them can publish, delete, run SQL or touch files.
+- **Search does not force a result.** It looks for words and, when switched on, for meaning (pgvector and Gemini embeddings), and says so when nothing fits. [60 test questions](evals/search/README.md) measure it, failures included.
 - **It stays up when a part fails.** Successful pages are cached at the CDN. When the API is down and nothing is cached, readers get an honest 503, never placeholder content.
 - **Claims are measured.** Speed before and after is in [docs/performance.md](docs/performance.md), and real bugs with their causes are in [docs/verification.md](docs/verification.md).
 
@@ -56,9 +57,9 @@ Every step by hand: [docs/development.md](docs/development.md).
 
 | What | Command | Size on 27 December 2026 |
 |---|---|---|
-| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 58 tests |
-| API from the outside (Bruno) | `pnpm api:acceptance` ([setup](docs/development.md#api-acceptance-tests-bruno)) | 148 tests in 88 requests |
-| Reader site | `pnpm test:web` | 35 tests |
+| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 85 tests |
+| API from the outside (Bruno) | `pnpm api:acceptance` ([setup](docs/development.md#api-acceptance-tests-bruno)) | 151 tests in 90 requests |
+| Reader site | `pnpm test:web` | 45 tests |
 | Types | `pnpm check` | |
 
 CI runs all of them with a fake Gemini client, so no provider key is needed.
@@ -69,7 +70,8 @@ CI runs all of them with a fake Gemini client, so no provider key is needed.
 - There are few articles, and most are short. The first ones are illustrative, not visit reports.
 - The editor has no draft preview, revision history or autosave.
 - Browser flows such as signing in and saving have no automated tests yet.
-- All MCP clients share one key and one identity.
+- Search by meaning is built but not yet tested with the real Gemini service, so it is off.
+- All editorial MCP clients share one key and one identity.
 
 ## More
 

@@ -1,5 +1,6 @@
 ---
 import SiteLayout from '../../layouts/SiteLayout.astro';
+import SearchForm from '../../components/SearchForm.astro';
 import ErrorState from '../../components/ErrorState.astro';
 import GuideListing from '../../components/GuideListing.astro';
 import { isSlug, loadListing, pageNumber } from '../../lib/server/listing';
@@ -21,6 +22,7 @@ else Astro.response.status = status;
     <section class="guide-intro">
       <div class="intro-top"><span class="eyebrow">Catatan perjalanan lokal</span></div>
       <div class="guide-line"><h1>Panduan</h1><p>Kenali Indonesia dari dekat. Catatan tentang tempat, rasa, dan budaya untuk perjalanan yang lebih bermakna.</p></div>
+      <SearchForm />
     </section>
     <GuideListing listing={listing} path="/panduan" />
   </>}

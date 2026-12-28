@@ -1,0 +1,31 @@
+meta {
+  name: GET public search without a match is empty
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/public/search?q=xyzzy%20jadwal%20kereta
+  body: none
+  auth: none
+}
+
+params:query {
+  q: xyzzy%20jadwal%20kereta
+}
+
+headers {
+  Authorization: Bearer {{apiContentToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("nothing similar gives an empty list, not a forced result", function () {
+    const body = res.getBody();
+    expect(body.data).to.eql([]);
+    expect(body.meta).to.eql({ query: "xyzzy jadwal kereta", mode: "text" });
+  });
+}

@@ -7,12 +7,17 @@ launcher for acceptance testing (e.g. Bruno) against deterministic AI output.
 Never used by `app.main:app` and never enabled by an environment flag.
 """
 
+import hashlib
+import math
+import re
 from uuid import uuid4
 
 import cloudinary.uploader
 from fastapi import FastAPI
 
 from app.main import create_app
+from app.models import EMBEDDING_DIMENSIONS
+from app.services.embeddings import get_embedder
 from app.services.gemini import Generation, get_gemini_client
 
 FIXTURE_EXCERPT = 'Ringkasan uji deterministik untuk artikel ini, disiapkan khusus oleh rangkaian uji otomatis tanpa memanggil Gemini sungguhan sama sekali.'
@@ -50,6 +55,31 @@ class FakeGeminiClient:
         return Generation(data, input_tokens=len(text.split()), output_tokens=40)
 
 
+class FakeEmbedder:
+    """Words become directions, so texts sharing words are close. `synonyms` lets a test make different words mean the same."""
+
+    def __init__(self, synonyms: dict[str, str] | None = None):
+        self.synonyms = synonyms or {}
+        self.inputs: list[str] = []
+        self.error: Exception | None = None
+
+    async def embed(self, inputs: list[str], *, timeout: float) -> list[list[float]]:
+        self.inputs += inputs
+        if self.error:
+            raise self.error
+        return [self._vector(value) for value in inputs]
+
+    def _vector(self, value: str) -> list[float]:
+        # Drop the prompt around the text: "task: … | query: x" and "title: … | text: x".
+        words = re.findall(r'\w+', value.split('| ', 1)[1].split(': ', 1)[1].casefold())
+        vector = [0.0] * EMBEDDING_DIMENSIONS
+        for word in words:
+            word = self.synonyms.get(word, word)
+            vector[int(hashlib.sha256(word.encode()).hexdigest(), 16) % EMBEDDING_DIMENSIONS] += 1
+        length = math.sqrt(sum(x * x for x in vector)) or 1
+        return [x / length for x in vector]
+
+
 def fake_upload(_content: bytes, *, folder: str, **_options) -> dict:
     """Stand-in for the Cloudinary upload: no network, no credentials. Size falls back to the real validated image."""
     asset = uuid4().hex
@@ -60,4 +90,6 @@ def build_test_app() -> FastAPI:
     cloudinary.uploader.upload = fake_upload
     app = create_app()
     app.dependency_overrides[get_gemini_client] = lambda: FakeGeminiClient()
+    # Full text only unless a test provides an embedder: a fake vector must never look like a real search result.
+    app.dependency_overrides[get_embedder] = lambda: None
     return app

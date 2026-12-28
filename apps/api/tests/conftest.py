@@ -2,6 +2,7 @@ import os
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -34,6 +35,8 @@ async def engine(settings):
     url, connect_args = database_connection(settings.database_url.get_secret_value())
     eng = create_async_engine(url, connect_args=connect_args, poolclass=NullPool)
     async with eng.begin() as conn:
+        for extension in ('vector', 'pg_trgm'):
+            await conn.execute(text(f'CREATE EXTENSION IF NOT EXISTS {extension}'))
         await conn.run_sync(Base.metadata.create_all)
     yield eng
     async with eng.begin() as conn:

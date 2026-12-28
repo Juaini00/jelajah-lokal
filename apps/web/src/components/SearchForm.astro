@@ -1,0 +1,13 @@
+---
+interface Props { query?: string; invalid?: string }
+const { query = '', invalid } = Astro.props;
+---
+<form class="filter-form search-form" action="/cari" method="get" role="search">
+  <div class="filter-field">
+    <label for="cari-panduan">Cari panduan</label>
+    <input id="cari-panduan" type="search" name="q" value={query} minlength="2" maxlength="80" required autocomplete="off" placeholder="Misalnya: tempat tenang untuk pagi hari" aria-describedby={invalid ? 'cari-galat cari-catatan' : 'cari-catatan'} aria-invalid={invalid ? 'true' : undefined} />
+  </div>
+  <button class="button" type="submit">Cari</button>
+</form>
+{invalid && <p class="search-error" id="cari-galat">{invalid}</p>}
+<p class="search-note" id="cari-catatan">Kata pencarian bisa dikirim ke Google Gemini untuk dicocokkan maknanya, tanpa alamat IP-mu. Jangan tulis hal pribadi.</p>

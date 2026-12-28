@@ -1,0 +1,134 @@
+{
+  "articles": 10,
+  "sections": 30,
+  "questions": 60,
+  "model": null,
+  "thresholds": {
+    "text": 0.35,
+    "similarity": null
+  },
+  "splits": {
+    "dev": {
+      "text": {
+        "recallAt3": 0.636,
+        "mrr": 0.583,
+        "falseAnswerRate": 0.0,
+        "answerable": 22,
+        "unanswerable": 8,
+        "foundByKind": {
+          "sinonim": {
+            "found": 4,
+            "total": 10
+          },
+          "kata sama": {
+            "found": 3,
+            "total": 3
+          },
+          "sehari-hari": {
+            "found": 3,
+            "total": 5
+          },
+          "salah ketik": {
+            "found": 4,
+            "total": 4
+          }
+        },
+        "failures": [
+          {
+            "query": "bangunan peninggalan Belanda",
+            "kind": "sinonim",
+            "shown": []
+          },
+          {
+            "query": "oleh-oleh kerajinan tangan dari Lombok",
+            "kind": "sinonim",
+            "shown": []
+          },
+          {
+            "query": "pemandangan padi",
+            "kind": "sinonim",
+            "shown": []
+          },
+          {
+            "query": "belanja rempah segar",
+            "kind": "sinonim",
+            "shown": []
+          },
+          {
+            "query": "gunung api purba raksasa",
+            "kind": "sinonim",
+            "shown": []
+          },
+          {
+            "query": "mau healing yang nggak ribet",
+            "kind": "sehari-hari",
+            "shown": []
+          },
+          {
+            "query": "pengen lihat orang bikin kain",
+            "kind": "sehari-hari",
+            "shown": []
+          },
+          {
+            "query": "foto kampung dari udara",
+            "kind": "sinonim",
+            "shown": [
+              "pagi-yang-pelan-di-tepi-danau-toba"
+            ]
+          }
+        ]
+      }
+    },
+    "test": {
+      "text": {
+        "recallAt3": 0.864,
+        "mrr": 0.864,
+        "falseAnswerRate": 0.125,
+        "answerable": 22,
+        "unanswerable": 8,
+        "foundByKind": {
+          "kata sama": {
+            "found": 4,
+            "total": 4
+          },
+          "sinonim": {
+            "found": 8,
+            "total": 10
+          },
+          "sehari-hari": {
+            "found": 3,
+            "total": 4
+          },
+          "salah ketik": {
+            "found": 4,
+            "total": 4
+          }
+        },
+        "failures": [
+          {
+            "query": "budaya suku Batak",
+            "kind": "sinonim",
+            "shown": []
+          },
+          {
+            "query": "makanan yang ditusuk dan dibakar",
+            "kind": "sinonim",
+            "shown": []
+          },
+          {
+            "query": "kalau ditolak warga harus gimana",
+            "kind": "sehari-hari",
+            "shown": []
+          },
+          {
+            "query": "harga tiket pesawat ke Bali",
+            "kind": "tanpa jawaban",
+            "shown": [
+              "menyusuri-lapisan-sejarah-di-kota-tua-jakarta"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

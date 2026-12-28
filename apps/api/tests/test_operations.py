@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select
 
-from app.models import AdminSession, Article, EditorialRequest, GlobalLease, LoginThrottle, ValidatedCache
+from app.models import EMBEDDING_DIMENSIONS, AdminSession, Article, EditorialRequest, GlobalLease, LoginThrottle, RequestThrottle, SearchQueryCache, ValidatedCache
 
 NOW = datetime.now(timezone.utc)
 OLD = NOW - timedelta(days=200)
@@ -41,15 +41,17 @@ async def test_cleanup_removes_only_finished_and_expired_rows(db, engine, admin_
     db.add_all([AdminSession(token_hash=f'{i}', principal_id=owner.id, csrf_token='c', expires_at=NOW + timedelta(hours=h)) for i, h in enumerate((-1, -2, 1))])
     db.add_all([ValidatedCache(key=f'{i}', result={}, expires_at=NOW + timedelta(hours=h)) for i, h in enumerate((-1, 1))])
     db.add_all([LoginThrottle(key='a', failures=1, window_started_at=OLD), LoginThrottle(key='b', failures=1, window_started_at=NOW)])
+    db.add_all([SearchQueryCache(key=f'{i}', embedding=[0.0] * EMBEDDING_DIMENSIONS, expires_at=NOW + timedelta(hours=h)) for i, h in enumerate((-1, 1))])
+    db.add_all([RequestThrottle(key='a', hits=1, window_started_at=OLD), RequestThrottle(key='b', hits=1, window_started_at=NOW)])
     db.add(GlobalLease(resource='gemini', fence=1, owner_request_id=running.id, expires_at=NOW + timedelta(seconds=30)))
     await db.commit()
 
-    expected = {'admin_sessions': 2, 'validated_cache': 1, 'login_throttles': 1, 'editorial_requests': 5}
+    expected = {'admin_sessions': 2, 'validated_cache': 1, 'login_throttles': 1, 'search_query_cache': 1, 'request_throttles': 1, 'editorial_requests': 5}
     assert await run(dry_run=True, retention_days=90, batch_size=2) == expected
     assert await _count(db, EditorialRequest) == 8
     assert await run(dry_run=False, retention_days=90, batch_size=2) == expected
     assert set((await db.execute(select(EditorialRequest.id))).scalars()) == {row.id for row in keep}
-    assert [await _count(db, m) for m in (AdminSession, ValidatedCache, LoginThrottle)] == [1, 1, 1]
+    assert [await _count(db, m) for m in (AdminSession, ValidatedCache, LoginThrottle, SearchQueryCache, RequestThrottle)] == [1] * 5
     assert await run(dry_run=False, retention_days=90, batch_size=2) == dict.fromkeys(expected, 0)
 
 

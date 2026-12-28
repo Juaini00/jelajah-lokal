@@ -112,3 +112,20 @@ This also explains "cannot publish" and "every error replaces all input" as the 
 | How-it-works page at 320, 360 and 1280px, with and without JavaScript | No horizontal scroll; the demo completes all three steps, and shows its text without JavaScript |
 
 Not checked: real Gemini, real uploads and real error tracking with the December backend changes; screen readers.
+
+## 11. Reader search and reader MCP (2026-12-27)
+
+| Check | Result |
+|---|---|
+| Backend tests, on pgvector 0.8.7 and PostgreSQL 18 | 85 passed |
+| Reader site tests | 45 passed |
+| Bruno, with the CI test doubles | 90 requests, 151 tests, 126 assertions passed |
+| Migration 0003 up, down to 0002, and up again on an empty database | Passed |
+| `/panduan` and `/cari` (results, nothing found, invalid) at 360 and 1280px | No horizontal scroll |
+| axe on `/panduan` and `/cari` (empty, results, nothing found, invalid) at 360 and 1280px | No violations |
+| Search from the box on `/panduan`, then opening the first result | Lands on the matching section |
+| Claude Code connecting to a local `/mcp-public/` | Connected |
+| Editorial `/mcp/` with a valid key, on a host listed in `MCP_ALLOWED_HOSTS` | 200. It was 421 before the fix: the server ignored the setting and only accepted localhost |
+| Quality on 60 questions, words only | [evals/search](../evals/search/README.md) |
+
+Not checked: real Gemini embeddings, so neither the quality nor the threshold of search by meaning; the migration and pgvector on Neon; either MCP server on FastAPI Cloud.

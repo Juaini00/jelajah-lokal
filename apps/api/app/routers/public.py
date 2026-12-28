@@ -1,11 +1,15 @@
 
-from fastapi import APIRouter, Depends, Query
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
 from app.db import get_db
 from app.deps import require_content_token
-from app.schemas import Data, PublicArticleDetail, PublicArticleList, PublicCategoryList, PublicSitemapList, PublicTagList
-from app.services import content
+from app.schemas import Data, PublicArticleDetail, PublicArticleList, PublicCategoryList, PublicSearch, PublicSitemapList, PublicTagList
+from app.services import content, search
+from app.services.embeddings import Embedder, get_embedder
 
 router = APIRouter(prefix='/api/public', dependencies=[Depends(require_content_token)])
 
@@ -41,3 +45,16 @@ async def tags(db: AsyncSession = Depends(get_db)):
 @router.get('/sitemap-entries', response_model=PublicSitemapList)
 async def sitemap(db: AsyncSession = Depends(get_db)):
     return await content.public_sitemap(db)
+
+
+@router.get('/search', response_model=PublicSearch)
+async def search_guides(
+    q: Annotated[str, Query(max_length=400)],
+    x_visitor_key: Annotated[str | None, Header(pattern=r'^[0-9a-f]{64}$')] = None,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    embedder: Embedder | None = Depends(get_embedder),
+):
+    if x_visitor_key:
+        await search.limit_visitor(settings, x_visitor_key)
+    return await search.search(db, settings, embedder, q)

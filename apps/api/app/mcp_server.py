@@ -2,6 +2,7 @@ import hmac
 from uuid import UUID
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy import select
 from starlette.applications import Starlette
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -116,6 +117,6 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
 
 def build_mcp_app() -> Starlette:
     settings = get_settings()
-    app = mcp.streamable_http_app(streamable_http_path='/')
+    app = mcp.streamable_http_app(streamable_http_path='/', transport_security=TransportSecuritySettings(allowed_hosts=settings.mcp_allowed_hosts))
     app.add_middleware(ApiKeyMiddleware, api_key=settings.mcp_api_key.get_secret_value())
     return app
