@@ -1,0 +1,143 @@
+---
+import ArticleBody from './ArticleBody.astro';
+import ContentImage from './ContentImage.astro';
+import { outline } from '../lib/article';
+import type { ArticleContent } from '../lib/server/contracts';
+import { categoryUrl, displayDate, safeLink, tagUrl } from '../lib/urls';
+
+interface Props {
+  article: ArticleContent;
+  /** Public address to share. A draft has none. */
+  shareUrl?: string;
+}
+const { article, shareUrl } = Astro.props;
+const sections = outline(article.body);
+const updatedLater = article.publishedAt !== null && displayDate(article.updatedAt) !== displayDate(article.publishedAt);
+const sourceUrl = safeLink(article.imageSourceUrl);
+const crumbTitle = article.title.length > 48 ? `${article.title.slice(0, 48)}…` : article.title;
+---
+<div class="read-progress" aria-hidden="true"></div>
+<article class="article">
+  <nav class="crumb" aria-label="Telusur">
+    <a href="/">Beranda</a><span class="sep" aria-hidden="true">→</span>
+    <a href="/panduan">Panduan</a><span class="sep" aria-hidden="true">→</span>
+    {article.category && <><a href={categoryUrl(article.category.slug)}>{article.category.name}</a><span class="sep" aria-hidden="true">→</span></>}
+    <span class="cur" aria-current="page">{crumbTitle}</span>
+  </nav>
+  <header class="art-head">
+    <div class="art-top">{article.category ? <a class="category" href={categoryUrl(article.category.slug)}>{article.category.name}</a> : <span class="category">Belum ada kategori</span>}{article.regionLabel && <span class="sample">{article.regionLabel}</span>}</div>
+    <h1>{article.title || 'Draft tanpa judul'}</h1>
+    <p class="dek">{article.excerpt}</p>
+    <div class="byline">
+      <div><span class="by-who">{article.author?.name ?? 'Belum ada penulis'}</span><span class="by-role">Penulis &amp; penyunting</span></div>
+      <div class="by-date">
+        <span>{article.publishedAt ? <time datetime={article.publishedAt}>{displayDate(article.publishedAt)}</time> : 'Belum terbit'} · {article.readingTimeMinutes} menit baca</span>
+        {updatedLater && <span class="by-updated">Diperbarui <time datetime={article.updatedAt}>{displayDate(article.updatedAt)}</time></span>}
+        {article.informationCheckedAt && <a class="checked" href="#sumber"><span aria-hidden="true">✓</span> Informasi diperiksa {displayDate(article.informationCheckedAt)}</a>}
+      </div>
+    </div>
+  </header>
+  <figure class="hero">
+    {article.cover ? <ContentImage cover={article.cover} eager variant="hero" /> : <p class="caution">Gambar sampul belum dipilih.</p>}
+    <figcaption>
+      <span>{article.coverCaption}</span>
+      <span class="credit">{sourceUrl ? <>Foto: <a href={sourceUrl} rel="noopener noreferrer">{article.imageCredit}</a></> : <>Foto: {article.imageCredit}</>}</span>
+    </figcaption>
+  </figure>
+
+  <div class="read">
+    <aside class="rail" aria-label="Navigasi artikel">
+      {sections.length > 1 && <nav class="toc" aria-labelledby="toc-title">
+        <span class="eyebrow" id="toc-title">Di artikel ini</span>
+        <ol>{sections.map(section => <li class={`toc-${section.level}`}><a href={`#${section.id}`}>{section.text}</a></li>)}</ol>
+      </nav>}
+      <div class="rail-facts">
+        <span class="eyebrow">Sekilas</span>
+        <dl>
+          <dt>Kategori</dt><dd>{article.category?.name ?? 'Belum dipilih'}</dd>
+          {article.regionLabel && <><dt>Wilayah</dt><dd>{article.regionLabel}</dd></>}
+          <dt>Waktu baca</dt><dd>{article.readingTimeMinutes} menit</dd>
+          <dt>Status info</dt><dd>{article.informationCheckedAt ? `Diperiksa ${displayDate(article.informationCheckedAt)}` : <a href="#sumber">{article.operationalClaims ? 'Belum diperiksa' : 'Tanpa harga atau jadwal'}</a>}</dd>
+        </dl>
+      </div>
+      {shareUrl && <div class="share" data-share hidden>
+        <span class="eyebrow">Bagikan</span>
+        <div class="share-actions">
+          <button type="button" class="share-btn" data-copy={shareUrl}>Salin tautan</button>
+          <button type="button" class="share-btn" data-native hidden>Bagikan…</button>
+        </div>
+        <span class="share-status" role="status" aria-live="polite"></span>
+      </div>}
+    </aside>
+    <div class="article-text">
+      <ArticleBody blocks={article.body} />
+      {article.tags.length > 0 && <div class="tags"><span class="eyebrow" id="tags-title">Topik</span><ul aria-labelledby="tags-title">{article.tags.map(tag => { const link = article.linkedTags?.find(item => item.name === tag); return <li>{link ? <a href={tagUrl(link.slug)}>{tag}</a> : tag}</li>; })}</ul></div>}
+    </div>
+  </div>
+
+  <aside class="sources" id="sumber">
+    <span class="eyebrow">Sumber &amp; status</span>
+    <h2>Dari mana panduan ini berasal</h2>
+    <dl class="src-grid">
+      <dt class="src-k">Status</dt>
+      {/* Without a date, the editor has marked the guide as making no operational claims: publishing requires one or the other. */}
+      <dd class="src-v">{article.informationCheckedAt ? <span class="sample sample-ok">Diperiksa {displayDate(article.informationCheckedAt)}</span> : article.operationalClaims ? 'Belum ada tanggal pemeriksaan untuk harga, jadwal, atau kontak di panduan ini.' : 'Panduan ini tidak memuat harga, jadwal, atau kontak, jadi tidak perlu tanggal pemeriksaan.'}</dd>
+      {article.sourceLinks.length > 0 && <>
+        <dt class="src-k">Sumber</dt>
+        <dd class="src-v"><ul>{article.sourceLinks.map(source => {
+          const link = safeLink(source.url);
+          return <li>{link ? <a href={link} rel="noopener noreferrer">{source.label}</a> : source.label}{link && <span class="url">{link}</span>}{source.accessedAt && <> · diakses {displayDate(source.accessedAt)}</>}</li>;
+        })}</ul></dd>
+      </>}
+      <dt class="src-k">Foto</dt>
+      <dd class="src-v">{article.imageCredit}{sourceUrl && <span class="url">{sourceUrl}</span>}</dd>
+      <dt class="src-k">Penulis</dt>
+      <dd class="src-v">{article.author?.name ?? 'Belum dipilih'}</dd>
+    </dl>
+    <p class="caution"><b>Catatan.</b> {article.informationCheckedAt ? 'Harga, rute, dan jam operasional dapat berubah. Periksa ulang ke sumbernya sebelum dijadikan acuan perjalanan.' : 'Sebelum berangkat, tanyakan harga, rute, dan jam buka langsung kepada pengelola atau warga setempat.'}</p>
+  </aside>
+
+  <slot />
+</article>
+
+<script>
+  // Progressive enhancement: the article, ToC links and sources work without scripting.
+  // With the ClientRouter this module runs once, so wire up on every astro:page-load and
+  // tear the observer down before the next swap.
+  let observer: IntersectionObserver | null = null;
+
+  document.addEventListener('astro:page-load', () => {
+    const share = document.querySelector<HTMLElement>('[data-share]');
+    if (share) {
+      share.hidden = false;
+      const status = share.querySelector<HTMLElement>('.share-status');
+      const announce = (text: string) => { if (status) { status.textContent = text; window.setTimeout(() => { status.textContent = ''; }, 2500); } };
+      share.querySelector<HTMLButtonElement>('[data-copy]')?.addEventListener('click', async event => {
+        const url = (event.currentTarget as HTMLButtonElement).dataset.copy || location.href;
+        try { await navigator.clipboard.writeText(url); announce('Tautan disalin.'); } catch { announce('Tidak dapat menyalin — salin dari bilah alamat.'); }
+      });
+      const native = share.querySelector<HTMLButtonElement>('[data-native]');
+      if (native && 'share' in navigator) {
+        native.hidden = false;
+        native.addEventListener('click', () => { void navigator.share({ title: document.title, url: share.querySelector<HTMLElement>('[data-copy]')?.dataset.copy || location.href }).catch(() => undefined); });
+      }
+    }
+
+    // Highlight the section currently being read in the table of contents.
+    const links = new Map(Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc a')).map(link => [decodeURIComponent(link.hash.slice(1)), link]));
+    if (!links.size || !('IntersectionObserver' in window)) return;
+    const visible = new Set<string>();
+    const headings = Array.from(document.querySelectorAll<HTMLElement>('.article-text h2[id], .article-text h3[id]'));
+    const update = () => {
+      const current = headings.find(h => visible.has(h.id))?.id ?? headings.filter(h => h.getBoundingClientRect().top < 0).pop()?.id;
+      links.forEach((link, id) => { if (id === current) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current'); });
+    };
+    observer = new IntersectionObserver(entries => {
+      for (const entry of entries) { if (entry.isIntersecting) visible.add(entry.target.id); else visible.delete(entry.target.id); }
+      update();
+    }, { rootMargin: '0px 0px -65% 0px' });
+    headings.forEach(heading => observer?.observe(heading));
+  });
+
+  document.addEventListener('astro:before-swap', () => { observer?.disconnect(); observer = null; });
+</script>
