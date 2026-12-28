@@ -3,27 +3,27 @@ name = "api"
 version = "0.1.0"
 requires-python = "==3.13.*"
 dependencies = [
-    "alembic==1.20.0",
+    "alembic==1.20.1",
     "asyncpg==0.32.0",
-    "cloudinary==1.46.3",
-    "fastapi[standard]==0.142.2",
+    "cloudinary==1.48.0",
+    "fastapi[standard]==0.168.3",
     "google-genai==2.28.0",
     "greenlet>=3.5.6",
-    "httpx==0.28.1",
-    "mcp==2.3.0",
+    "httpx==0.29.0",
+    "mcp==2.4.0",
     "pillow==13.0.0",
-    "pwdlib[argon2]==0.3.1",
-    "pydantic-settings==2.15.0",
+    "pwdlib[argon2]==0.4.2",
+    "pydantic-settings==2.16.4",
     # Already installed through fastapi[standard]; pinned because the app now uses it itself (off without SENTRY_DSN).
     "sentry-sdk==2.71.0",
-    "sqlalchemy==2.1.3",
+    "sqlalchemy==2.1.10",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest==9.1.1",
-    "pytest-asyncio==1.4.0",
-    "ruff==0.16.10",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.17.8",
 ]
 
 [tool.fastapi]
