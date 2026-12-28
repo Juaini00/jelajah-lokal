@@ -30,6 +30,7 @@ from app.schemas import (
     body_text,
     meaningful_words,
 )
+from app.services import history
 from app.services.content import load_owned_article
 from app.services.gemini import (
     COUNT_TIMEOUT_MS,
@@ -324,7 +325,7 @@ async def _finish(request_id: UUID, fence: int, provider_usage: dict, failure: s
 
 
 async def apply(db: AsyncSession, principal: Principal, payload: ApplyInput):
-    request = (await db.execute(select(EditorialRequest).where(EditorialRequest.id == payload.requestId))).scalar_one_or_none()
+    request = (await db.execute(select(EditorialRequest).where(EditorialRequest.id == payload.requestId).with_for_update())).scalar_one_or_none()
     if request is None or request.principal_id != principal.id:
         raise AppError('ARTICLE_NOT_FOUND')
     if request.status == 'applied':
@@ -341,10 +342,11 @@ async def apply(db: AsyncSession, principal: Principal, payload: ApplyInput):
     if request.status != 'succeeded' or request.schema_version != SCHEMA_VERSION:
         # Review results are advisory only and can never be applied to a draft.
         raise AppError('IDEMPOTENCY_CONFLICT')
-    article = await load_owned_article(db, principal, request.article_id)
+    article = await load_owned_article(db, principal, request.article_id, lock=True)
     if revision_fingerprint(article) != request.revision_fingerprint:
         raise AppError('ARTICLE_CHANGED')
-    draft = dict(article.draft)
+    before, before_at = article.draft, article.updated_at
+    draft = dict(before)
     values = payload.values
     for field in payload.selectedFields:
         draft[field] = getattr(values, field)
@@ -356,6 +358,7 @@ async def apply(db: AsyncSession, principal: Principal, payload: ApplyInput):
     request.applied_response = {'draftRevision': article.revision, 'selectedFields': payload.selectedFields}
     request.applied_at = datetime.now(UTC)
     await db.flush()
+    await history.record(db, article, principal, 'metadata_applied', before=before, before_at=before_at)
     return ApplyResponse(
         requestId=request.id,
         articleDocumentId=article.id,

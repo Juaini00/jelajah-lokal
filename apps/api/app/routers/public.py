@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.deps import DbSession, require_content_token
-from app.schemas import Data, PublicArticleDetail, PublicArticleList, PublicCategoryList, PublicSearch, PublicSitemapList, PublicTagList
-from app.services import content, search
+from app.schemas import Data, DraftPreview, PublicArticleDetail, PublicArticleList, PublicCategoryList, PublicSearch, PublicSitemapList, PublicTagList
+from app.services import content, preview, search
 from app.services.embeddings import Embedder, get_embedder
 
 router = APIRouter(prefix='/api/public', dependencies=[Depends(require_content_token)])
@@ -56,3 +56,9 @@ async def search_guides(
     if x_visitor_key:
         await search.limit_visitor(settings, x_visitor_key)
     return await search.search(db, settings, embedder, q)
+
+
+@router.get('/preview', response_model=Data[DraftPreview])
+async def draft_preview(x_preview_token: Annotated[str, Header(max_length=200)] = '', db: AsyncSession = DbSession, settings: Settings = Depends(get_settings)):
+    # In a header, so the token does not end up in the API's access log.
+    return Data(data=await preview.load(db, settings, x_preview_token))

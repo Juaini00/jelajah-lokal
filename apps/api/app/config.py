@@ -53,11 +53,12 @@ class Settings(BaseSettings):
     search_daily_limit: int = Field(200, ge=1, le=1000)
     search_cache_ttl_days: int = Field(7, ge=1, le=30)
     mcp_enabled: bool = True
+    # The old key shared by all agents. Empty: only the keys made per agent in the admin work.
     mcp_api_key: SecretStr = SecretStr('')
     mcp_allowed_hosts: list[str] = ['127.0.0.1:8000', 'localhost:8000']
     # Keyless, read-only MCP server for readers at /mcp-public/. Off unless switched on here.
     mcp_public_enabled: bool = False
-    # Reader site, for the links the public MCP returns.
+    # Reader site, for draft preview links and the links the public MCP returns.
     site_url: str = 'http://127.0.0.1:4321'
     cloudinary_api_key: SecretStr = SecretStr('')
     cloudinary_api_secret: SecretStr = SecretStr('')
@@ -77,8 +78,8 @@ class Settings(BaseSettings):
         for secret in (self.api_content_token, self.admin_session_secret):
             if len(secret.get_secret_value()) < 32:
                 raise ValueError('Application secrets must have at least 32 characters')
-        if self.mcp_enabled and len(self.mcp_api_key.get_secret_value()) < 32:
-            raise ValueError('MCP_API_KEY required')
+        if self.mcp_enabled and 0 < len(self.mcp_api_key.get_secret_value()) < 32:
+            raise ValueError('MCP_API_KEY must have at least 32 characters, or be empty to accept only agent keys')
         if self.ai_mock_mode:
             raise ValueError('Runtime mock providers are not supported; tests inject isolated doubles')
         if not self.search_embedding_model.startswith('gemini-embedding-2'):

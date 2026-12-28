@@ -165,6 +165,7 @@ class ArticleCreate(WritingFields):
 
 class ArticlePatch(WritingFields):
     revision: int = Field(ge=1)
+    autosave: bool = False
 
 
 class RevisionInput(DTO):
@@ -178,6 +179,67 @@ class ArticleDraft(WritingFields):
     updatedAt: datetime
     publishedAt: datetime | None
     publishedRevision: int | None
+
+
+class Actor(DTO):
+    name: str
+    kind: Literal['user', 'agent']
+
+
+class DraftEventDTO(DTO):
+    id: UUID
+    articleDocumentId: UUID | None
+    articleTitle: str
+    action: Literal['baseline', 'created', 'saved', 'metadata_applied', 'restored', 'published', 'unpublished', 'deleted']
+    actor: Actor | None
+    revision: int
+    autosave: bool
+    fields: list[str]
+    restoredFrom: int | None
+    hasVersion: bool
+    startedAt: datetime
+    createdAt: datetime
+
+
+class DraftVersion(DTO):
+    revision: int
+    savedAt: datetime
+    content: WritingFields
+
+
+class RestoreInput(RevisionInput):
+    fromRevision: int = Field(ge=1)
+
+
+class RestoredDraft(DTO):
+    article: ArticleDraft
+    dropped: list[str]
+
+
+class PreviewLink(DTO):
+    url: str
+    expiresAt: datetime
+
+
+class McpKeyInput(DTO):
+    name: str = Field(pattern=r'^[a-z0-9]+(?:-[a-z0-9]+)*$', min_length=2, max_length=40)
+    expiresInDays: int = Field(ge=1, le=365)
+
+
+class McpKeyDTO(DTO):
+    id: UUID
+    name: str
+    hint: str
+    createdAt: datetime
+    createdBy: str
+    expiresAt: datetime
+    lastUsedAt: datetime | None
+    revokedAt: datetime | None
+
+
+class CreatedMcpKey(DTO):
+    key: McpKeyDTO
+    secret: str
 
 
 class CategoryInput(DTO):
@@ -262,6 +324,32 @@ class PublicArticleDetail(PublicArticleCard):
     imageSourceUrl: str
     regionLabel: str
     updatedAt: datetime
+
+
+class DraftPreview(DTO):
+    """A saved draft in the shape of a published article. What is still missing is null."""
+
+    slug: str
+    title: str
+    excerpt: str
+    category: PublicName | None
+    author: PublicName | None
+    cover: Cover | None
+    publishedAt: datetime | None
+    readingTimeMinutes: int
+    body: list[PublicBlock]
+    metaDescription: str
+    tags: list[str]
+    sourceLinks: list[SourceLink]
+    informationCheckedAt: date | None
+    operationalClaims: bool
+    coverCaption: str
+    imageCredit: str
+    imageSourceUrl: str
+    regionLabel: str
+    updatedAt: datetime
+    revision: int
+    expiresAt: datetime
 
 
 class PageMeta(DTO):

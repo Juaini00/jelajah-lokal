@@ -1,10 +1,11 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
-from app.deps import DbSession, require_csrf
+from app.deps import DbSession, require_admin, require_csrf
 from app.errors import AppError
 from app.models import Principal
 from app.schemas import (
@@ -17,10 +18,15 @@ from app.schemas import (
     CategoryInput,
     Data,
     Deleted,
+    DraftEventDTO,
+    DraftVersion,
     Media,
+    PreviewLink,
+    RestoredDraft,
+    RestoreInput,
     RevisionInput,
 )
-from app.services import content, media, search_index
+from app.services import content, history, media, preview, search_index
 from app.services.embeddings import Embedder, get_embedder
 
 router = APIRouter(prefix='/api/admin', dependencies=[Depends(require_csrf)])
@@ -69,8 +75,6 @@ async def publish_article(
 ):
     draft = await content.publish(db, principal, article_id, payload.revision)
     if embedder is not None:
-        # Background tasks run before the session dependency commits, and must only see a publish that is final.
-        await db.commit()
         background.add_task(search_index.embed_pending, embedder, settings.search_embedding_model)
     return Data(data=draft)
 
@@ -78,6 +82,37 @@ async def publish_article(
 @router.post('/articles/{article_id}/unpublish', response_model=Data[ArticleDraft])
 async def unpublish_article(article_id: UUID, payload: RevisionInput, db: AsyncSession = DbSession, principal: Principal = Depends(require_csrf)):
     return Data(data=await content.unpublish(db, principal, article_id, payload.revision))
+
+
+# History and preview
+
+
+@router.get('/articles/{article_id}/history', response_model=Data[list[DraftEventDTO]])
+async def article_history(article_id: UUID, db: AsyncSession = DbSession, principal: Principal = Depends(require_csrf)):
+    await content.load_owned_article(db, principal, article_id)
+    return Data(data=await history.events(db, article_id))
+
+
+@router.get('/articles/{article_id}/versions/{revision}', response_model=Data[DraftVersion])
+async def article_version(article_id: UUID, revision: Annotated[int, Path(ge=1, le=2**31 - 1)], db: AsyncSession = DbSession, principal: Principal = Depends(require_csrf)):
+    await content.load_owned_article(db, principal, article_id)
+    return Data(data=await history.version(db, article_id, revision))
+
+
+@router.post('/articles/{article_id}/restore', response_model=Data[RestoredDraft])
+async def restore_article(article_id: UUID, payload: RestoreInput, db: AsyncSession = DbSession, principal: Principal = Depends(require_csrf)):
+    return Data(data=await content.restore_draft(db, principal, article_id, payload.revision, payload.fromRevision))
+
+
+@router.post('/articles/{article_id}/preview', response_model=Data[PreviewLink])
+async def preview_article(article_id: UUID, db: AsyncSession = DbSession, principal: Principal = Depends(require_csrf), settings: Settings = Depends(get_settings)):
+    await content.load_owned_article(db, principal, article_id)
+    return Data(data=preview.create_link(settings, article_id))
+
+
+@router.get('/activity', response_model=Data[list[DraftEventDTO]], dependencies=[Depends(require_admin)])
+async def activity(db: AsyncSession = DbSession):
+    return Data(data=await history.events(db))
 
 
 # Categories

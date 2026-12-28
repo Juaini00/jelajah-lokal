@@ -259,6 +259,47 @@
         }
       }
     },
+    "/api/public/preview": {
+      "get": {
+        "summary": "Draft Preview",
+        "operationId": "draft_preview_api_public_preview_get",
+        "parameters": [
+          {
+            "name": "x-preview-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": "",
+              "title": "X-Preview-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_DraftPreview_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/login": {
       "post": {
         "summary": "Login",
@@ -606,6 +647,205 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/articles/{article_id}/history": {
+      "get": {
+        "summary": "Article History",
+        "operationId": "article_history_api_admin_articles__article_id__history_get",
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Article Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_list_DraftEventDTO__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/articles/{article_id}/versions/{revision}": {
+      "get": {
+        "summary": "Article Version",
+        "operationId": "article_version_api_admin_articles__article_id__versions__revision__get",
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Article Id"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_DraftVersion_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/articles/{article_id}/restore": {
+      "post": {
+        "summary": "Restore Article",
+        "operationId": "restore_article_api_admin_articles__article_id__restore_post",
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Article Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_RestoredDraft_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/articles/{article_id}/preview": {
+      "post": {
+        "summary": "Preview Article",
+        "operationId": "preview_article_api_admin_articles__article_id__preview_post",
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Article Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_PreviewLink_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/activity": {
+      "get": {
+        "summary": "Activity",
+        "operationId": "activity_api_admin_activity_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_list_DraftEventDTO__"
                 }
               }
             }
@@ -1235,6 +1475,100 @@
         }
       }
     },
+    "/api/admin/mcp-keys": {
+      "get": {
+        "summary": "List Keys",
+        "operationId": "list_keys_api_admin_mcp_keys_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_list_McpKeyDTO__"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Key",
+        "operationId": "create_key_api_admin_mcp_keys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpKeyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_CreatedMcpKey_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mcp-keys/{key_id}/revoke": {
+      "post": {
+        "summary": "Revoke Key",
+        "operationId": "revoke_key_api_admin_mcp_keys__key_id__revoke_post",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_McpKeyDTO_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Healthz",
@@ -1270,6 +1604,29 @@
   },
   "components": {
     "schemas": {
+      "Actor": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "user",
+              "agent"
+            ],
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "Actor"
+      },
       "ApplyInput": {
         "properties": {
           "requestId": {
@@ -1952,6 +2309,11 @@
             "type": "integer",
             "minimum": 1.0,
             "title": "Revision"
+          },
+          "autosave": {
+            "type": "boolean",
+            "title": "Autosave",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -2185,6 +2547,24 @@
         ],
         "title": "Cover"
       },
+      "CreatedMcpKey": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/McpKeyDTO"
+          },
+          "secret": {
+            "type": "string",
+            "title": "Secret"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "secret"
+        ],
+        "title": "CreatedMcpKey"
+      },
       "Data_ArticleDraft_": {
         "properties": {
           "data": {
@@ -2224,6 +2604,19 @@
         ],
         "title": "Data[Category]"
       },
+      "Data_CreatedMcpKey_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedMcpKey"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[CreatedMcpKey]"
+      },
       "Data_Deleted_": {
         "properties": {
           "data": {
@@ -2236,6 +2629,32 @@
           "data"
         ],
         "title": "Data[Deleted]"
+      },
+      "Data_DraftPreview_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DraftPreview"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[DraftPreview]"
+      },
+      "Data_DraftVersion_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DraftVersion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[DraftVersion]"
       },
       "Data_LoggedOut_": {
         "properties": {
@@ -2250,6 +2669,19 @@
         ],
         "title": "Data[LoggedOut]"
       },
+      "Data_McpKeyDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/McpKeyDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[McpKeyDTO]"
+      },
       "Data_Media_": {
         "properties": {
           "data": {
@@ -2263,6 +2695,19 @@
         ],
         "title": "Data[Media]"
       },
+      "Data_PreviewLink_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PreviewLink"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[PreviewLink]"
+      },
       "Data_PublicArticleDetail_": {
         "properties": {
           "data": {
@@ -2275,6 +2720,19 @@
           "data"
         ],
         "title": "Data[PublicArticleDetail]"
+      },
+      "Data_RestoredDraft_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RestoredDraft"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[RestoredDraft]"
       },
       "Data_SessionDTO_": {
         "properties": {
@@ -2340,6 +2798,40 @@
         ],
         "title": "Data[list[Category]]"
       },
+      "Data_list_DraftEventDTO__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DraftEventDTO"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[list[DraftEventDTO]]"
+      },
+      "Data_list_McpKeyDTO__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/McpKeyDTO"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[list[McpKeyDTO]]"
+      },
       "Data_list_Media__": {
         "properties": {
           "data": {
@@ -2371,6 +2863,322 @@
           "deleted"
         ],
         "title": "Deleted"
+      },
+      "DraftEventDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "articleDocumentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Articledocumentid"
+          },
+          "articleTitle": {
+            "type": "string",
+            "title": "Articletitle"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "baseline",
+              "created",
+              "saved",
+              "metadata_applied",
+              "restored",
+              "published",
+              "unpublished",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Actor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "autosave": {
+            "type": "boolean",
+            "title": "Autosave"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "restoredFrom": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restoredfrom"
+          },
+          "hasVersion": {
+            "type": "boolean",
+            "title": "Hasversion"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startedat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "articleDocumentId",
+          "articleTitle",
+          "action",
+          "actor",
+          "revision",
+          "autosave",
+          "fields",
+          "restoredFrom",
+          "hasVersion",
+          "startedAt",
+          "createdAt"
+        ],
+        "title": "DraftEventDTO"
+      },
+      "DraftPreview": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publishedat"
+          },
+          "readingTimeMinutes": {
+            "type": "integer",
+            "title": "Readingtimeminutes"
+          },
+          "body": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Paragraph"
+                },
+                {
+                  "$ref": "#/components/schemas/Heading"
+                },
+                {
+                  "$ref": "#/components/schemas/Quote"
+                },
+                {
+                  "$ref": "#/components/schemas/ListBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/PublicImageBlock"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "heading": "#/components/schemas/Heading",
+                  "image": "#/components/schemas/PublicImageBlock",
+                  "list": "#/components/schemas/ListBlock",
+                  "paragraph": "#/components/schemas/Paragraph",
+                  "quote": "#/components/schemas/Quote"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Body"
+          },
+          "metaDescription": {
+            "type": "string",
+            "title": "Metadescription"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "sourceLinks": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLink"
+            },
+            "type": "array",
+            "title": "Sourcelinks"
+          },
+          "informationCheckedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Informationcheckedat"
+          },
+          "operationalClaims": {
+            "type": "boolean",
+            "title": "Operationalclaims"
+          },
+          "coverCaption": {
+            "type": "string",
+            "title": "Covercaption"
+          },
+          "imageCredit": {
+            "type": "string",
+            "title": "Imagecredit"
+          },
+          "imageSourceUrl": {
+            "type": "string",
+            "title": "Imagesourceurl"
+          },
+          "regionLabel": {
+            "type": "string",
+            "title": "Regionlabel"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expiresat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "excerpt",
+          "category",
+          "author",
+          "cover",
+          "publishedAt",
+          "readingTimeMinutes",
+          "body",
+          "metaDescription",
+          "tags",
+          "sourceLinks",
+          "informationCheckedAt",
+          "operationalClaims",
+          "coverCaption",
+          "imageCredit",
+          "imageSourceUrl",
+          "regionLabel",
+          "updatedAt",
+          "revision",
+          "expiresAt"
+        ],
+        "title": "DraftPreview",
+        "description": "A saved draft in the shape of a published article. What is still missing is null."
+      },
+      "DraftVersion": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Savedat"
+          },
+          "content": {
+            "$ref": "#/components/schemas/WritingFields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "savedAt",
+          "content"
+        ],
+        "title": "DraftVersion"
       },
       "EditorialReview": {
         "properties": {
@@ -2710,6 +3518,98 @@
         ],
         "title": "LoginInput"
       },
+      "McpKeyDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "createdBy": {
+            "type": "string",
+            "title": "Createdby"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expiresat"
+          },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastusedat"
+          },
+          "revokedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revokedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "hint",
+          "createdAt",
+          "createdBy",
+          "expiresAt",
+          "lastUsedAt",
+          "revokedAt"
+        ],
+        "title": "McpKeyDTO"
+      },
+      "McpKeyInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 2,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Name"
+          },
+          "expiresInDays": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Expiresindays"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "expiresInDays"
+        ],
+        "title": "McpKeyInput"
+      },
       "Media": {
         "properties": {
           "documentId": {
@@ -2848,6 +3748,26 @@
           "children"
         ],
         "title": "Paragraph"
+      },
+      "PreviewLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expiresat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "title": "PreviewLink"
       },
       "PrincipalDTO": {
         "properties": {
@@ -3361,6 +4281,48 @@
         ],
         "title": "Quote"
       },
+      "RestoreInput": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "fromRevision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Fromrevision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "fromRevision"
+        ],
+        "title": "RestoreInput"
+      },
+      "RestoredDraft": {
+        "properties": {
+          "article": {
+            "$ref": "#/components/schemas/ArticleDraft"
+          },
+          "dropped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dropped"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "article",
+          "dropped"
+        ],
+        "title": "RestoredDraft"
+      },
       "ReviewClaim": {
         "properties": {
           "quote": {
@@ -3839,6 +4801,175 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WritingFields": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Title",
+            "default": ""
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Slug",
+            "default": ""
+          },
+          "body": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Paragraph"
+                },
+                {
+                  "$ref": "#/components/schemas/Heading"
+                },
+                {
+                  "$ref": "#/components/schemas/Quote"
+                },
+                {
+                  "$ref": "#/components/schemas/ListBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/ImageBlock"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "heading": "#/components/schemas/Heading",
+                  "image": "#/components/schemas/ImageBlock",
+                  "list": "#/components/schemas/ListBlock",
+                  "paragraph": "#/components/schemas/Paragraph",
+                  "quote": "#/components/schemas/Quote"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 300,
+            "title": "Body"
+          },
+          "excerpt": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Excerpt",
+            "default": ""
+          },
+          "metaDescription": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Metadescription",
+            "default": ""
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Tags"
+          },
+          "categoryDocumentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categorydocumentid"
+          },
+          "authorDocumentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authordocumentid"
+          },
+          "coverMediaDocumentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covermediadocumentid"
+          },
+          "coverAlt": {
+            "type": "string",
+            "maxLength": 180,
+            "title": "Coveralt",
+            "default": ""
+          },
+          "coverCaption": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Covercaption",
+            "default": ""
+          },
+          "imageCredit": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Imagecredit",
+            "default": ""
+          },
+          "imageSourceUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "title": "Imagesourceurl",
+            "default": ""
+          },
+          "sourceLinks": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLink"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Sourcelinks"
+          },
+          "informationCheckedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Informationcheckedat"
+          },
+          "operationalClaims": {
+            "type": "boolean",
+            "title": "Operationalclaims",
+            "default": false
+          },
+          "regionLabel": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Regionlabel",
+            "default": ""
+          },
+          "featured": {
+            "type": "boolean",
+            "title": "Featured",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WritingFields"
       }
     }
   }
