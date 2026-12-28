@@ -15,7 +15,7 @@ dependencies = [
     "pwdlib[argon2]==0.3.1",
     "pydantic-settings==2.15.0",
     # Already installed through fastapi[standard]; pinned because the app now uses it itself (off without SENTRY_DSN).
-    "sentry-sdk==2.71.0",
+    "sentry-sdk==3.1.0",
     "sqlalchemy==2.1.3",
 ]
 
