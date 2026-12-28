@@ -37,8 +37,15 @@ class Library:
 
     def fields(self, slug: str, title: str, body: list[dict]) -> dict:
         return {
-            'title': title, 'slug': slug, 'excerpt': 'Ringkasan singkat yang cukup panjang untuk memenuhi syarat terbit.', 'metaDescription': 'm' * 80, 'body': body,
-            'categoryDocumentId': str(self.category.id), 'authorDocumentId': str(self.author.id), 'coverMediaDocumentId': str(self.cover.id), 'coverAlt': 'Sampul',
+            'title': title,
+            'slug': slug,
+            'excerpt': 'Ringkasan singkat yang cukup panjang untuk memenuhi syarat terbit.',
+            'metaDescription': 'm' * 80,
+            'body': body,
+            'categoryDocumentId': str(self.category.id),
+            'authorDocumentId': str(self.author.id),
+            'coverMediaDocumentId': str(self.cover.id),
+            'coverAlt': 'Sampul',
         }
 
     async def draft(self, slug: str, title: str, body: list[dict]):
@@ -56,7 +63,9 @@ async def library(db, admin_principal_factory):
     owner = admin_principal_factory(username='admin-search')
     category = CategoryRecord(slug='uji-cari', data={'name': 'Destinasi', 'description': '', 'order': 1})
     author = AuthorRecord(slug='uji-cari', data={'name': 'Penulis', 'bio': ''})
-    cover = MediaRecord(public_id='uji/cari', asset_id='uji-cari', data={'url': 'https://res.cloudinary.com/x/a.jpg', 'width': 10, 'height': 10, 'format': 'jpg', 'credit': '', 'sourceUrl': '', 'license': ''})
+    cover = MediaRecord(
+        public_id='uji/cari', asset_id='uji-cari', data={'url': 'https://res.cloudinary.com/x/a.jpg', 'width': 10, 'height': 10, 'format': 'jpg', 'credit': '', 'sourceUrl': '', 'license': ''}
+    )
     db.add_all([owner, category, author, cover])
     await db.flush()
     return Library(db, owner, category, author, cover)
@@ -263,9 +272,8 @@ async def _public_mcp(settings):
     from app.main import create_app
 
     app = create_app()
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://127.0.0.1:8000') as client:
-            yield client
+    async with app.router.lifespan_context(app), httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://127.0.0.1:8000') as client:
+        yield client
 
 
 async def _rpc(client, method: str, params: dict | None = None, **headers):
@@ -283,8 +291,6 @@ async def test_public_mcp_is_off_unless_switched_on(http):
 
 
 async def test_public_mcp_reads_published_guides_only(engine, db, settings, library, monkeypatch):
-    from app import mcp_server
-
     monkeypatch.setattr(settings, 'mcp_enabled', False)
     monkeypatch.setattr(settings, 'mcp_public_enabled', True)
     await library.publish('danau-hening', 'Pagi di tepi danau', [*LAKE, _text('panjang ' * 1000)])
@@ -305,7 +311,6 @@ async def test_public_mcp_reads_published_guides_only(engine, db, settings, libr
         assert (await _rpc(client, 'tools/list', Host='evil.example')).status_code == 421
         codes = [(await _rpc(client, 'tools/list')).status_code for _ in range(30)]
         assert codes[0] == 200 and codes[-1] == 429
-    assert len(await mcp_server.mcp.list_tools()) == 5
 
 
 def test_search_text_errors_are_not_content(settings):

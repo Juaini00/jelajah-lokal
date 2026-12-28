@@ -14,11 +14,12 @@ import asyncio
 import os
 import sys
 
-from app.db import database_connection
-from app.models import Base
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
+
+from app.db import database_connection
+from app.models import Base
 
 TABLES = [*sorted(Base.metadata.tables), 'alembic_version']
 
@@ -50,7 +51,7 @@ async def main() -> int:
             return 2
         try:
             results.append(await fingerprint(url))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - only the type is reported
             # Driver messages can contain the host or user, so report only the error type.
             print(f'Could not read {name}: {type(exc).__name__}', file=sys.stderr)
             return 2

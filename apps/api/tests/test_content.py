@@ -1,4 +1,7 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
+from pydantic import ValidationError
 
 from app.errors import AppError
 from app.schemas import ArticleCreate, ArticlePatch
@@ -87,15 +90,31 @@ async def test_unpublished_article_can_be_deleted(db, admin_principal_factory):
     owner = admin_principal_factory(username='admin-unpub')
     category = CategoryRecord(slug='uji-kategori', data={'name': 'Uji', 'description': '', 'order': 0})
     author = AuthorRecord(slug='uji-penulis', data={'name': 'Penulis Uji', 'bio': ''})
-    media = MediaRecord(public_id='uji/sampul', asset_id='uji-asset', data={'url': 'https://res.cloudinary.com/x/image/upload/uji.jpg', 'width': 10, 'height': 10, 'format': 'jpg', 'credit': '', 'sourceUrl': '', 'license': ''})
+    media = MediaRecord(
+        public_id='uji/sampul',
+        asset_id='uji-asset',
+        data={'url': 'https://res.cloudinary.com/x/image/upload/uji.jpg', 'width': 10, 'height': 10, 'format': 'jpg', 'credit': '', 'sourceUrl': '', 'license': ''},
+    )
     db.add_all([owner, category, author, media])
     await db.flush()
     words = ' '.join(['pantai'] * 160)
-    draft = await content.create_draft(db, owner, ArticleCreate.model_validate({
-        'title': 'Judul yang cukup panjang', 'slug': 'judul-uji', 'excerpt': 'r' * 60, 'metaDescription': 'm' * 80,
-        'body': [{'type': 'paragraph', 'children': [{'type': 'text', 'text': words}]}],
-        'categoryDocumentId': str(category.id), 'authorDocumentId': str(author.id), 'coverMediaDocumentId': str(media.id), 'coverAlt': 'Sampul',
-    }))
+    draft = await content.create_draft(
+        db,
+        owner,
+        ArticleCreate.model_validate(
+            {
+                'title': 'Judul yang cukup panjang',
+                'slug': 'judul-uji',
+                'excerpt': 'r' * 60,
+                'metaDescription': 'm' * 80,
+                'body': [{'type': 'paragraph', 'children': [{'type': 'text', 'text': words}]}],
+                'categoryDocumentId': str(category.id),
+                'authorDocumentId': str(author.id),
+                'coverMediaDocumentId': str(media.id),
+                'coverAlt': 'Sampul',
+            }
+        ),
+    )
     live = await content.publish(db, owner, draft.documentId, draft.revision)
     await content.unpublish(db, owner, draft.documentId, live.revision)
 
@@ -105,3 +124,14 @@ async def test_unpublished_article_can_be_deleted(db, admin_principal_factory):
     with pytest.raises(AppError) as exc:
         await content.load_owned_article(db, owner, draft.documentId)
     assert exc.value.code == 'ARTICLE_NOT_FOUND'
+
+
+@pytest.mark.parametrize(('ahead', 'accepted'), [(timedelta(0), True), (timedelta(hours=14), True), (timedelta(hours=38), False)])
+def test_the_checked_date_may_be_today_anywhere_on_earth(ahead, accepted):
+    # In Makassar (UTC+8) the date changes eight hours before it does in UTC.
+    day = (datetime.now(UTC) + ahead).date()
+    if accepted:
+        assert ArticleCreate(title='Judul uji', informationCheckedAt=day).informationCheckedAt == day
+    else:
+        with pytest.raises(ValidationError):
+            ArticleCreate(title='Judul uji', informationCheckedAt=day)

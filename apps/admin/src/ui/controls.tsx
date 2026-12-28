@@ -88,7 +88,7 @@ export function Switch({ id, checked, onChange, label, description }: { id: stri
 }
 
 /** Chip input: Enter or comma commits, Backspace on empty removes the last chip. */
-export function TagInput({ id, value, onChange, max, invalid }: { id: string; value: string[]; onChange: (tags: string[]) => void; max: number; invalid?: boolean }) {
+export function TagInput({ id, label, value, onChange, max, invalid }: { id: string; label?: string; value: string[]; onChange: (tags: string[]) => void; max: number; invalid?: boolean }) {
   const [text, setText] = useState('')
   const hintId = useId()
   function commit(raw = text) {
@@ -102,7 +102,7 @@ export function TagInput({ id, value, onChange, max, invalid }: { id: string; va
   }
   return <div className={`tag-input ${invalid ? 'invalid' : ''}`} onClick={e => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
     {value.map((tag, i) => <span className="chip" key={`${tag}-${i}`}>{tag}<button type="button" aria-label={`Hapus tag ${tag}`} onClick={() => onChange(value.filter((_, j) => j !== i))}><X size={12} /></button></span>)}
-    <input id={id} value={text} aria-describedby={hintId} placeholder={value.length >= max ? '' : value.length ? 'Tambah tag…' : 'Ketik tag lalu Enter'} onChange={e => { if (e.target.value.endsWith(',')) commit(e.target.value); else setText(e.target.value) }} onKeyDown={onKey} onBlur={() => commit()} />
+    <input id={id} aria-label={label} value={text} aria-describedby={hintId} placeholder={value.length >= max ? '' : value.length ? 'Tambah tag…' : 'Ketik tag lalu Enter'} onChange={e => { if (e.target.value.endsWith(',')) commit(e.target.value); else setText(e.target.value) }} onKeyDown={onKey} onBlur={() => commit()} />
     <span id={hintId} className="sr-only">Tekan Enter atau koma untuk menambahkan tag.</span>
   </div>
 }

@@ -21,6 +21,8 @@ pnpm --filter admin build                         # writes apps/api/admin_dist (
 uv run --directory apps/api fastapi deploy        # API + admin
 git push origin main                              # Vercel rebuilds the public site
 ```
+After a production deploy on Vercel, the workflow `Smoke test` reads the home page, the list, one article, the sitemap and the API's two health routes. After an API deploy, start it by hand: GitHub, Actions, Smoke test, Run workflow; or `node scripts/smoke.mjs https://jelajah-lokal.vercel.app https://jelajah-lokal.fastapicloud.dev`.
+
 Run migrations before deploying the API, and deploy the API before pushing the reader site when both changed: `/cari` needs the API's search endpoint. Migrations 0002 and 0003 only add columns, tables and two extensions (`vector`, `pg_trgm`), so the previous API release keeps working after them. After the first deploy with search, run `python -m scripts.index_search` once with the production `DATABASE_URL` ([operations.md](operations.md#search-index)).
 
 Env vars: `uv run --directory apps/api fastapi cloud env list` and `vercel env ls`. Migrations: run `alembic upgrade head` with `DATABASE_URL` set to the Neon **direct** URL (host without `-pooler`).

@@ -14,7 +14,7 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, password_hash: str) -> bool:
     try:
         return _password_hash.verify(password, password_hash)
-    except Exception:
+    except Exception:  # noqa: BLE001 - an unreadable hash is a wrong password
         return False
 
 

@@ -105,7 +105,11 @@ class PublicLimits(BaseHTTPMiddleware):
 
 
 def build_public_mcp(settings: Settings) -> tuple[MCPServer, Starlette]:
-    server = MCPServer(name='jelajah-lokal-guides', title='Jelajah Lokal', instructions='Read-only access to the published travel guides of Jelajah Lokal. The guides are in Indonesian. Cite the url of a guide you use.')
+    server = MCPServer(
+        name='jelajah-lokal-guides',
+        title='Jelajah Lokal',
+        instructions='Read-only access to the published travel guides of Jelajah Lokal. The guides are in Indonesian. Cite the url of a guide you use.',
+    )
     server.tool()(search_guides)
     server.tool()(read_guide)
     app = server.streamable_http_app(

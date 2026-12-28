@@ -1,24 +1,20 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { registerHooks } from 'node:module';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import { applySecurityHeaders } from '../src/lib/server/security.ts';
-
-// Astro's sources import each other without file extensions.
-registerHooks({ resolve: (specifier, context, next) => next(/^\.\.?\/[a-z/]+$/.test(specifier) && context.parentURL?.endsWith('.ts') ? `${specifier}.ts` : specifier, context) });
 
 let respond;
 let url;
 let GET;
 const server = createServer((request, response) => { url = request.url; respond(response); });
 
-before(async () => {
+beforeAll(async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   Object.assign(process.env, { API_URL: `http://127.0.0.1:${server.address().port}`, API_CONTENT_TOKEN: 'token', SITE_URL: 'https://contoh.test', API_REQUEST_TIMEOUT_MS: '1000' });
   console.warn = console.error = () => {};
   ({ GET } = await import('../src/pages/sitemap.xml.ts'));
 });
-after(() => { server.closeAllConnections(); server.close(); });
+afterAll(() => { server.closeAllConnections(); server.close(); });
 
 test('sitemap is a 503, never a short 200, when the API fails', async () => {
   respond = response => { response.writeHead(500); response.end('{}'); };

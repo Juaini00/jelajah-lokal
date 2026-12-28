@@ -96,10 +96,14 @@ In production, the admin build is served by FastAPI itself under `/admin/` so co
 ```bash
 pnpm build     # astro build (web) + tsc -b && vite build (admin)
 pnpm check     # astro check (web) + tsc -b (admin)
-pnpm test:web  # node --test: API retry, caching, sitemap, how-it-works page
+pnpm lint      # oxlint, whole repository
+pnpm test      # Vitest: functions of the reader site and the editor
+pnpm test:e2e  # Playwright and axe, needs a build and a database: tests/README.md
 ```
 
-The backend has no build step; `pytest` is its check. `ruff` is configured but not part of CI yet.
+The backend has no build step. Its checks, from `apps/api`: `uv run pytest`, `uv run ruff check` and `uv run ruff format`.
+
+One commit only changed the formatting. To skip it in blame: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ## Export the OpenAPI contract and generate frontend types
 
@@ -107,6 +111,8 @@ The backend has no build step; `pytest` is its check. `ruff` is configured but n
 uv run --directory apps/api python -m scripts.export_openapi   # writes contracts/openapi.json
 pnpm exec openapi-typescript contracts/openapi.json -o contracts/api.d.ts
 ```
+
+CI fails when either file differs from a fresh export.
 
 Frontend code must use the generated `contracts/api.d.ts`, not hand-written DTOs, once this export exists.
 
@@ -130,7 +136,7 @@ With a running API instance (see above), from the repo root:
 pnpm api:acceptance   # cd tests/bruno && bru run --env local
 ```
 
-The Bruno collection and its `local`/CI environments live under `tests/bruno/` and exercise the routes frozen in `contracts/implementation.md`, including auth, CSRF, media, editorial, and MCP boundaries. Required secrets (`API_CONTENT_TOKEN`, `MCP_API_KEY`, `JELAJAH_TEST_ADMIN_USERNAME`/`PASSWORD`, `JELAJAH_TEST_EDITOR_USERNAME`/`PASSWORD`) must be exported in the shell first and must match a *freshly bootstrapped* admin/editor pair and a backend instance started against an isolated test database — running against the development database will show unrelated failures from prior state (stale quota, pre-existing drafts), not a script defect. CI (`.github/workflows/ci.yml`) starts the API via `uv run --directory apps/api python -m scripts.run_test_harness` instead of `uvicorn app.main:app` — this swaps in a local stand-in for Cloudinary uploads and a deterministic fake Gemini client (`app/testing.py`) for the REST editorial generate/apply routes only, so CI gets real, repeatable AI-assistant coverage (including quota-exhaustion and concurrent-lease scenarios against the real database logic) without calling the actual Gemini API. The MCP server's `generate_metadata` tool always calls the real Gemini client regardless of which app module is served, so MCP generate/apply acceptance is not deterministic under this harness.
+The Bruno collection and its `local`/CI environments live under `tests/bruno/` and exercise the routes frozen in `contracts/implementation.md`, including auth, CSRF, media, editorial, and MCP boundaries. Required secrets (`API_CONTENT_TOKEN`, `MCP_API_KEY`, `JELAJAH_TEST_ADMIN_USERNAME`/`PASSWORD`, `JELAJAH_TEST_EDITOR_USERNAME`/`PASSWORD`) must be exported in the shell first and must match a *freshly bootstrapped* admin/editor pair and a backend instance started against an isolated test database — running against the development database will show unrelated failures from prior state (stale quota, pre-existing drafts), not a script defect. CI (`.github/workflows/ci.yml`) starts the API via `uv run --directory apps/api python -m scripts.run_test_harness` instead of `uvicorn app.main:app` — this swaps in a local stand-in for Cloudinary uploads and a deterministic fake Gemini client (`app/testing.py`) for the editorial routes and the editorial MCP server, so CI gets real, repeatable AI-assistant coverage (including quota-exhaustion and concurrent-lease scenarios against the real database logic) without calling the actual Gemini API.
 
 ## Search
 

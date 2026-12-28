@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { registerHooks } from 'node:module';
-import { before, test } from 'node:test';
+import { beforeAll, test } from 'vitest';
 import { applySelection, DEMO_CURRENT, DEMO_SUGGESTION } from '../src/lib/metadata-demo.ts';
-
-registerHooks({ resolve: (specifier, context, next) => next(/^\.\.?\/[a-z/-]+$/.test(specifier) && context.parentURL?.endsWith('.ts') ? `${specifier}.ts` : specifier, context) });
 
 let HOW_IT_WORKS;
 let personData;
 let websiteData;
-before(async () => {
+beforeAll(async () => {
   process.env.SITE_URL = 'https://contoh.test';
   ({ HOW_IT_WORKS } = await import('../src/lib/how-it-works.ts'));
   ({ personData, websiteData } = await import('../src/lib/server/seo.ts'));

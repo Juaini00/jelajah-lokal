@@ -11,7 +11,7 @@ started again at any time. A request that still holds its lease is never deleted
 import argparse
 import asyncio
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, delete, func, or_, select
 
@@ -23,7 +23,7 @@ from app.services.search import WINDOW as SEARCH_WINDOW
 
 
 def _targets(retention_days: int):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cutoff = now - timedelta(days=retention_days)
     finished = EditorialRequest.status.in_(('succeeded', 'applied', 'failed', 'expired'))
     # A crash leaves the status at "running" for good; the lease end tells whether anything can still be working on it.

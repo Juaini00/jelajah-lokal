@@ -1,6 +1,6 @@
 # Bruno API acceptance collection
 
-`tests/bruno/` is a version-controlled [Bruno](https://www.usebruno.com/) 4.0.0
+`tests/bruno/` is a version-controlled [Bruno](https://www.usebruno.com/) 4.4.0
 collection exercising `apps/api` against `contracts/implementation.md` and the
 PRD's P0 scenarios (user stories §6, T-01..T-20 in §PRD "Pengujian kontrak
 kritis"). CI runs it on every pull request.
@@ -75,8 +75,8 @@ There is no mock flag in the application. Tests swap the Gemini client instead:
   Cloudinary uploads (`app/testing.py`). CI uses it, so quota, lease and idempotency behave the same on every run.
 - Against `app.main:app` with real keys, the `06-editorial` requests accept `200` or `503 AI_NOT_CONFIGURED` and check
   only the shape of the answer, never its text.
-- The MCP tool `generate_metadata` always uses the real Gemini client, also in the harness. The `07-mcp` folder
-  therefore stops at `initialize` and `tools/list`.
+- The editorial MCP server gets the same fake client. Its tools, from reading a draft to applying metadata, are tested in
+  `apps/api/tests/test_mcp.py`; the `07-mcp` folder covers the key, `initialize` and `tools/list`.
 
 ## Good to know
 
@@ -87,8 +87,20 @@ There is no mock flag in the application. Tests swap the Gemini client instead:
 ## What this collection does not cover
 
 - `/readyz` returning 503 with the database down.
-- The daily quota limit (20 calls) and concurrent AI requests. `apps/api/tests/test_ai_limits.py` covers concurrency.
+- The daily quota limit (20 calls) and concurrent AI requests. `apps/api/tests/test_ai_limits.py` covers both.
 - The quota reset at midnight UTC.
 - Rendering of unsafe content in a browser. The collection only checks that no script reaches the public response.
 - MCP tool calls beyond discovery.
 - Some requests accept two status codes, for example `401` or `403` for a missing CSRF token.
+
+# Browser tests
+
+`tests/e2e/` holds Playwright tests of the built reader site and editor, with axe on each page: reading an article, filter, search, 404 and 503 pages, no JavaScript, signing in, a draft from the AI suggestion to publishing and unpublishing, and a revision conflict. They start everything themselves: the API with the fake AI client on port 8100, the reader site on 4421, and a second one without an API on 4422.
+
+They need an empty PostgreSQL database with pgvector whose name ends in `_e2e`. They fill it and never touch another one.
+
+```bash
+pnpm exec playwright install chromium   # once; or set CHROMIUM_PATH to a Chrome that is already there
+pnpm build
+E2E_DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/jelajah_e2e pnpm test:e2e
+```

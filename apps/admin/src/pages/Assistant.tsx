@@ -174,7 +174,7 @@ function WorkPane({ draft, loading, onReload }: { draft: Article | null; loading
         })}
         <div className={`suggestion ${selected.tags ? '' : 'off'}`}>
           <label className="check-row"><input type="checkbox" checked={selected.tags} onChange={e => setSelected(s => ({ ...s, tags: e.target.checked }))} /><strong>Tag</strong><span className="counter">{values.tags.length} / {LIMITS.tags}</span></label>
-          {selected.tags ? <TagInput id="assistant-tags" value={values.tags} onChange={tags => setValues(v => ({ ...v, tags }))} max={LIMITS.tags} invalid={!!fieldError.tags} /> : <p className="muted">{values.tags.join(', ')}</p>}
+          {selected.tags ? <TagInput id="assistant-tags" label="Usulan Tag" value={values.tags} onChange={tags => setValues(v => ({ ...v, tags }))} max={LIMITS.tags} invalid={!!fieldError.tags} /> : <p className="muted">{values.tags.join(', ')}</p>}
           {selected.tags && fieldError.tags && <p className="field-error">{fieldError.tags}</p>}
           <details><summary>Nilai saat ini</summary><p>{draft.tags.length ? draft.tags.join(', ') : <em>kosong</em>}</p></details>
         </div>

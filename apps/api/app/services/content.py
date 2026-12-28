@@ -1,5 +1,5 @@
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import Integer, case, func, select, true
@@ -42,7 +42,7 @@ BODY_MIN_WORDS = 150
 
 
 def now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def media_dto(row: MediaRecord) -> Media:
@@ -79,6 +79,7 @@ def collect_media_ids(cover_media_id: UUID | None, body: list[dict]) -> set[UUID
         if block.get('type') == 'image':
             ids.add(UUID(str(block['mediaDocumentId'])))
     return ids
+
 
 async def sync_media_references(db: AsyncSession, *, article_id: UUID | None, snapshot_id: UUID | None, media_ids: set[UUID]) -> None:
     column = MediaReference.article_id if article_id else MediaReference.snapshot_id
@@ -466,12 +467,7 @@ async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDet
 
 async def public_categories(db: AsyncSession) -> PublicCategoryList:
     # Follow the published snapshot, not the draft: moving a draft to another category must not change the public list.
-    used = (
-        select(PublishedSnapshot.category_id, func.count().label('total'))
-        .join(Article, Article.published_snapshot_id == PublishedSnapshot.id)
-        .group_by(PublishedSnapshot.category_id)
-        .subquery()
-    )
+    used = select(PublishedSnapshot.category_id, func.count().label('total')).join(Article, Article.published_snapshot_id == PublishedSnapshot.id).group_by(PublishedSnapshot.category_id).subquery()
     stmt = select(CategoryRecord, used.c.total).join(used, used.c.category_id == CategoryRecord.id).order_by(CategoryRecord.data['order'].astext.cast(Integer), CategoryRecord.slug)
     rows = (await db.execute(stmt)).all()
     return PublicCategoryList(data=[PublicCategory(name=r.data['name'], slug=r.slug, description=r.data['description'], articleCount=total) for r, total in rows])

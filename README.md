@@ -57,19 +57,20 @@ Every step by hand: [docs/development.md](docs/development.md).
 
 | What | Command | Size on 27 December 2026 |
 |---|---|---|
-| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 85 tests |
+| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 116 tests |
 | API from the outside (Bruno) | `pnpm api:acceptance` ([setup](docs/development.md#api-acceptance-tests-bruno)) | 151 tests in 90 requests |
-| Reader site | `pnpm test:web` | 45 tests |
-| Types | `pnpm check` | |
+| Functions of the reader site and the editor (Vitest) | `pnpm test` | 119 tests |
+| Reading, editing and publishing in a browser, with axe (Playwright) | `pnpm test:e2e` ([setup](tests/README.md#browser-tests)) | 14 tests |
+| Editorial AI, by hand with real Gemini | [evals/editorial](evals/editorial/README.md) | 8 cases, not run yet |
+| Types and style | `pnpm check`, `pnpm lint`, `ruff check` | |
 
-CI runs all of them with a fake Gemini client, so no provider key is needed.
+CI runs all but the AI evaluation, with a fake Gemini client, so no provider key is needed. It also checks the exported API contract, secrets and known vulnerabilities, and reads the live site after each deploy.
 
 ## Limits
 
 - The first visit after a long quiet period waits about 2 seconds for the backend to wake up.
 - There are few articles, and most are short. The first ones are illustrative, not visit reports.
 - The editor has no draft preview, revision history or autosave.
-- Browser flows such as signing in and saving have no automated tests yet.
 - Search by meaning is built but not yet tested with the real Gemini service, so it is off.
 - All editorial MCP clients share one key and one identity.
 

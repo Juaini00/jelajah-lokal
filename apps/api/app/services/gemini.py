@@ -77,12 +77,29 @@ REVIEW_SCHEMA = {
     'type': 'OBJECT',
     'properties': {
         'summary': {'type': 'STRING'},
-        'claims': {'type': 'ARRAY', 'items': {'type': 'OBJECT', 'properties': {
-            'quote': {'type': 'STRING'}, 'kind': {'type': 'STRING', 'enum': REVIEW_KINDS}, 'note': {'type': 'STRING'},
-        }, 'required': ['quote', 'kind', 'note']}},
-        'gaps': {'type': 'ARRAY', 'items': {'type': 'OBJECT', 'properties': {
-            'topic': {'type': 'STRING'}, 'suggestion': {'type': 'STRING'},
-        }, 'required': ['topic', 'suggestion']}},
+        'claims': {
+            'type': 'ARRAY',
+            'items': {
+                'type': 'OBJECT',
+                'properties': {
+                    'quote': {'type': 'STRING'},
+                    'kind': {'type': 'STRING', 'enum': REVIEW_KINDS},
+                    'note': {'type': 'STRING'},
+                },
+                'required': ['quote', 'kind', 'note'],
+            },
+        },
+        'gaps': {
+            'type': 'ARRAY',
+            'items': {
+                'type': 'OBJECT',
+                'properties': {
+                    'topic': {'type': 'STRING'},
+                    'suggestion': {'type': 'STRING'},
+                },
+                'required': ['topic', 'suggestion'],
+            },
+        },
     },
     'required': ['summary', 'claims', 'gaps'],
 }

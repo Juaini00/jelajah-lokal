@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { registerHooks } from 'node:module';
-import { after, before, beforeEach, test } from 'node:test';
-
-// Astro's sources import each other without file extensions.
-registerHooks({ resolve: (specifier, context, next) => next(/^\.\.?\/[a-z/]+$/.test(specifier) && context.parentURL?.endsWith('.ts') ? `${specifier}.ts` : specifier, context) });
+import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 
 const card = {
   documentId: 'a', slug: 'danau', title: 'Danau & kabut <pagi>', excerpt: 'Ringkasan', category: { name: 'Destinasi', slug: 'destinasi' }, author: { name: 'Editor', slug: 'editor' },
@@ -26,7 +22,7 @@ let loadListing;
 let rss;
 let sitemap;
 
-before(async () => {
+beforeAll(async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   Object.assign(process.env, { API_URL: `http://127.0.0.1:${server.address().port}`, API_CONTENT_TOKEN: 'token', SITE_URL: 'https://contoh.test', API_REQUEST_TIMEOUT_MS: '1000' });
   console.warn = console.error = () => {};
@@ -34,7 +30,7 @@ before(async () => {
   ({ GET: rss } = await import('../src/pages/rss.xml.ts'));
   ({ GET: sitemap } = await import('../src/pages/sitemap.xml.ts'));
 });
-after(() => { server.closeAllConnections(); server.close(); });
+afterAll(() => { server.closeAllConnections(); server.close(); });
 beforeEach(() => {
   paths = [];
   api = { articles: list, categories, tags: { data: [{ name: 'danau', slug: 'danau', articleCount: 2 }] }, 'sitemap-entries': { data: [{ slug: 'danau', updatedAt: '2026-10-07T00:00:00Z' }] } };

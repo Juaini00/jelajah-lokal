@@ -40,7 +40,36 @@ MESSAGES = {
     'MEDIA_PROVIDER_ERROR': 'Penyimpanan gambar belum dapat memproses permintaan.',
     'SERVICE_UNAVAILABLE': 'Layanan belum tersedia. Coba lagi nanti.',
 }
-STATUSES = {'AUTH_REQUIRED': 401, 'FORBIDDEN': 403, 'LOGIN_RATE_LIMITED': 429, 'SEARCH_RATE_LIMITED': 429, 'ARTICLE_NOT_FOUND': 404, 'CATEGORY_NOT_FOUND': 404, 'TAG_NOT_FOUND': 404, 'NOT_FOUND': 404, 'SLUG_CONFLICT': 409, 'PUBLISHED_SLUG_IMMUTABLE': 409, 'RELATION_REFERENCED': 409, 'ARTICLE_PUBLISHED': 409, 'MEDIA_INVALID': 422, 'MEDIA_PROVIDER_ERROR': 502, 'PUBLISH_VALIDATION_FAILED': 422, 'AI_BUSY':409, 'ARTICLE_CHANGED':409, 'IDEMPOTENCY_CONFLICT':409, 'AI_REQUEST_EXPIRED':409, 'DAILY_QUOTA_EXCEEDED':429, 'PROVIDER_RATE_LIMITED':429, 'INPUT_TOO_LONG':422, 'INPUT_TOO_SHORT':422, 'INVALID_AI_OUTPUT':422, 'AI_NOT_CONFIGURED':503, 'QUOTA_STORE_UNAVAILABLE':503, 'AI_PROVIDER_ERROR':502, 'AI_TIMEOUT':504}
+STATUSES = {
+    'AUTH_REQUIRED': 401,
+    'FORBIDDEN': 403,
+    'LOGIN_RATE_LIMITED': 429,
+    'SEARCH_RATE_LIMITED': 429,
+    'ARTICLE_NOT_FOUND': 404,
+    'CATEGORY_NOT_FOUND': 404,
+    'TAG_NOT_FOUND': 404,
+    'NOT_FOUND': 404,
+    'SLUG_CONFLICT': 409,
+    'PUBLISHED_SLUG_IMMUTABLE': 409,
+    'RELATION_REFERENCED': 409,
+    'ARTICLE_PUBLISHED': 409,
+    'MEDIA_INVALID': 422,
+    'MEDIA_PROVIDER_ERROR': 502,
+    'PUBLISH_VALIDATION_FAILED': 422,
+    'AI_BUSY': 409,
+    'ARTICLE_CHANGED': 409,
+    'IDEMPOTENCY_CONFLICT': 409,
+    'AI_REQUEST_EXPIRED': 409,
+    'DAILY_QUOTA_EXCEEDED': 429,
+    'PROVIDER_RATE_LIMITED': 429,
+    'INPUT_TOO_LONG': 422,
+    'INPUT_TOO_SHORT': 422,
+    'INVALID_AI_OUTPUT': 422,
+    'AI_NOT_CONFIGURED': 503,
+    'QUOTA_STORE_UNAVAILABLE': 503,
+    'AI_PROVIDER_ERROR': 502,
+    'AI_TIMEOUT': 504,
+}
 
 
 class AppError(Exception):
@@ -81,13 +110,13 @@ def _issue_message(error: dict) -> str:
     if kind == 'missing':
         return 'Wajib diisi.'
     if kind == 'string_too_short':
-        return 'Wajib diisi.' if ctx.get('min_length') == 1 else f"Minimal {ctx.get('min_length')} karakter."
+        return 'Wajib diisi.' if ctx.get('min_length') == 1 else f'Minimal {ctx.get("min_length")} karakter.'
     if kind == 'string_too_long':
-        return f"Maksimal {ctx.get('max_length')} karakter."
+        return f'Maksimal {ctx.get("max_length")} karakter.'
     if kind == 'too_short':
-        return f"Minimal {ctx.get('min_length')} item."
+        return f'Minimal {ctx.get("min_length")} item.'
     if kind == 'too_long':
-        return f"Maksimal {ctx.get('max_length')} item."
+        return f'Maksimal {ctx.get("max_length")} item.'
     if kind == 'string_pattern_mismatch':
         return 'Gunakan huruf kecil, angka, dan tanda hubung.'
     if kind.startswith('uuid'):
@@ -95,9 +124,9 @@ def _issue_message(error: dict) -> str:
     if kind.startswith('date'):
         return 'Tanggal tidak valid.'
     if kind in ('greater_than_equal', 'greater_than'):
-        return f"Nilai minimal {ctx.get('ge', ctx.get('gt'))}."
+        return f'Nilai minimal {ctx.get("ge", ctx.get("gt"))}.'
     if kind in ('less_than_equal', 'less_than'):
-        return f"Nilai maksimal {ctx.get('le', ctx.get('lt'))}."
+        return f'Nilai maksimal {ctx.get("le", ctx.get("lt"))}.'
     if kind.startswith('int'):
         return 'Masukkan bilangan bulat.'
     if kind == 'extra_forbidden':

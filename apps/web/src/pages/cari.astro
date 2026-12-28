@@ -7,6 +7,7 @@ import { visitorKey } from '../lib/server/visitor';
 import { guideUrl } from '../lib/urls';
 
 const raw = Astro.url.searchParams.get('q');
+// oxlint-disable-next-line no-control-regex -- control characters are what this removes
 const query = (raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').split(/\s+/).filter(Boolean).join(' ');
 const length = [...query].length;
 let results: components['schemas']['PublicSearch'] | undefined;

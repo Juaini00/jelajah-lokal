@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { after, before, beforeEach, test } from 'node:test';
+import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import { contentApi } from '../src/lib/server/api.ts';
 import { applyCachePolicy } from '../src/lib/server/cache.ts';
 
@@ -12,13 +12,13 @@ const server = createServer((_request, response) => { hits += 1; respond(respons
 const send = (response, status, body) => { response.writeHead(status, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(body)); };
 const failure = code => error => error.code === code;
 
-before(async () => {
+beforeAll(async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   process.env.API_URL = `http://127.0.0.1:${server.address().port}`;
   process.env.API_CONTENT_TOKEN = TOKEN;
   for (const level of ['warn', 'error']) console[level] = line => logs.push(line);
 });
-after(() => { server.closeAllConnections(); server.close(); });
+afterAll(() => { server.closeAllConnections(); server.close(); });
 beforeEach(() => { hits = 0; logs = []; process.env.API_REQUEST_TIMEOUT_MS = '1000'; });
 
 for (const status of [502, 503, 504]) {

@@ -11,7 +11,7 @@ dependencies = [
     "greenlet>=3.5.6",
     "httpx==0.28.1",
     "mcp==2.3.0",
-    "pillow==12.3.0",
+    "pillow==13.0.0",
     "pwdlib[argon2]==0.3.1",
     "pydantic-settings==2.15.0",
     # Already installed through fastapi[standard]; pinned because the app now uses it itself (off without SENTRY_DSN).
@@ -28,3 +28,13 @@ dev = [
 
 [tool.fastapi]
 entrypoint = "app.main:app"
+
+[tool.ruff]
+line-length = 200
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI reads these from the parameter default.
+extend-immutable-calls = ["fastapi.Cookie", "fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Header", "fastapi.Path", "fastapi.Query"]

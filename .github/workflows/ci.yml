@@ -17,16 +17,16 @@ env:
 
 jobs:
   frontend:
-    name: Frontend typecheck, test and build (web, admin)
+    name: Frontend lint, typecheck, test and build (web, admin)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -34,17 +34,25 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
+      - name: Lint
+        run: pnpm lint
+
+      - name: API types match contracts/openapi.json
+        run: |
+          pnpm exec openapi-typescript contracts/openapi.json -o contracts/api.d.ts
+          git diff --exit-code contracts/api.d.ts
+
       - name: Typecheck (astro check + tsc -b)
         run: pnpm check
 
-      - name: Test (web)
-        run: pnpm test:web
+      - name: Test (web, admin)
+        run: pnpm test
 
       - name: Build (astro build + vite build)
         run: pnpm build
 
   backend:
-    name: Backend pytest
+    name: Backend lint, contract and pytest
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -76,10 +84,10 @@ jobs:
       CORS_ALLOWED_ORIGINS: "[]"
       MEDIA_ALLOWED_HOSTS: '["res.cloudinary.com"]'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
@@ -87,6 +95,18 @@ jobs:
       - name: Install backend dependencies (locked)
         working-directory: apps/api
         run: uv sync --locked
+
+      - name: Lint and format
+        working-directory: apps/api
+        run: |
+          uv run ruff check
+          uv run ruff format --check
+
+      - name: contracts/openapi.json matches the code
+        working-directory: apps/api
+        run: |
+          uv run python -m scripts.export_openapi
+          git diff --exit-code ../../contracts/openapi.json
 
       - name: Run Alembic migrations against the isolated test database
         working-directory: apps/api
@@ -125,10 +145,6 @@ jobs:
       # any real provider because the client itself is swapped. Quota/lease/cache
       # logic runs unmodified against the real isolated Postgres service above, so
       # daily-limit and concurrent-lease scenarios are genuinely deterministic.
-      # Caveat: the MCP server's generate_metadata tool always
-      # uses the real Gemini client regardless of which app module is served here —
-      # do not route MCP generate_metadata acceptance checks through this harness
-      # expecting deterministic output.
       AI_ENABLED: "true"
       GEMINI_MODEL: ci-test-dummy-model
       GEMINI_API_KEY: ci-test-dummy-key-never-sent-to-provider
@@ -150,13 +166,13 @@ jobs:
       JELAJAH_TEST_EDITOR_USERNAME: ci-editor
       JELAJAH_TEST_EDITOR_PASSWORD: ${{ secrets.CI_EDITOR_PASSWORD || 'Ci-Test-Only-Editor-1!' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -165,7 +181,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
@@ -214,3 +230,101 @@ jobs:
       - name: Stop API instance
         if: always()
         run: kill "$(cat "$RUNNER_TEMP/api.pid")" 2>/dev/null || true
+
+  e2e:
+    name: Browser tests (Playwright, axe)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: jelajah_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d jelajah_e2e"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      E2E_DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/jelajah_e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install backend dependencies (locked)
+        working-directory: apps/api
+        run: uv sync --locked
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Build the reader site and the editor
+        run: pnpm build
+
+      - name: Playwright
+        run: pnpm test:e2e
+
+      - name: Keep traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: reports/private/e2e
+          retention-days: 7
+
+  security:
+    name: Secrets and known vulnerabilities
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All history: a secret stays readable after it is removed.
+          fetch-depth: 0
+
+      - name: Secrets (gitleaks)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Installed JavaScript packages (high and critical)
+        run: pnpm audit --prod --audit-level high
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # Pillow: an overflow in ImageMath, which this app does not use. No release fixes it yet.
+      - name: Installed Python packages
+        working-directory: apps/api
+        run: uv audit --locked --no-dev --ignore-until-fixed CVE-2026-137940
