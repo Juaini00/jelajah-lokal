@@ -20,6 +20,12 @@ export type Generated = Schemas['GenerateResponse']
 export type Review = Schemas['ReviewResponse']
 export type ReviewClaim = Review['result']['claims'][number]
 export type Applied = Schemas['ApplyResponse']
+export type DraftEvent = Schemas['DraftEventDTO']
+export type Version = Schemas['DraftVersion']
+export type Restored = { article: Article; dropped: string[] }
+export type PreviewLink = Schemas['PreviewLink']
+export type AgentKey = Schemas['McpKeyDTO']
+export type CreatedAgentKey = Schemas['CreatedMcpKey']
 export type MetadataField = Applied['selectedFields'][number]
 
 export const writingKeys = [

@@ -1,6 +1,6 @@
 import { QueryClient, useQuery, type QueryClient as Client } from '@tanstack/react-query'
 import { api, isApiError } from './api'
-import type { Article, Author, Category, Media, Usage, UsageStats } from './types'
+import type { AgentKey, Article, Author, Category, DraftEvent, Media, Usage, UsageStats, Version } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,6 +25,10 @@ export const keys = {
   editorialDrafts: ['editorial', 'articles'] as const,
   usage: ['editorial', 'usage'] as const,
   stats: ['editorial', 'stats'] as const,
+  histories: ['history'] as const,
+  history: (id: string) => ['history', id] as const,
+  activity: ['history', 'all'] as const,
+  agentKeys: ['agent-keys'] as const,
 }
 
 const list = <T>(path: string) => ({ signal }: { signal: AbortSignal }) => api.get<{ data: T[] }>(path, signal).then(r => r.data)
@@ -53,6 +57,17 @@ export const useUsage = () => useQuery({
 
 export const useUsageStats = () => useQuery({ queryKey: keys.stats, queryFn: ({ signal }) => api.get<UsageStats>('/editorial/stats', signal) })
 
+export const useHistory = (id: string) => useQuery({ queryKey: keys.history(id), queryFn: list<DraftEvent>(`/articles/${id}/history`), staleTime: 0 })
+export const useActivity = () => useQuery({ queryKey: keys.activity, queryFn: list<DraftEvent>('/activity'), staleTime: 0 })
+export const useAgentKeys = () => useQuery({ queryKey: keys.agentKeys, queryFn: list<AgentKey>('/mcp-keys') })
+/** A saved version never changes, except while autosaves are still being merged into it: hence the date in the key. */
+export const useVersion = (id: string, event: DraftEvent | undefined) => useQuery({
+  queryKey: ['version', id, event?.revision, event?.createdAt],
+  queryFn: ({ signal }) => api.get<{ data: Version }>(`/articles/${id}/versions/${event!.revision}`, signal).then(r => r.data),
+  enabled: !!event,
+  staleTime: Infinity,
+})
+
 /** Write a server-confirmed article into detail + list caches without refetching. */
 export function storeArticle(client: Client, article: Article) {
   client.setQueryData(keys.article(article.documentId), article)
@@ -62,6 +77,7 @@ export function storeArticle(client: Client, article: Article) {
     return [article, ...rest].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   })
   void client.invalidateQueries({ queryKey: keys.editorial })
+  void client.invalidateQueries({ queryKey: keys.histories })
 }
 
 export function dropArticle(client: Client, id: string) {

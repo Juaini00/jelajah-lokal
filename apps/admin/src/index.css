@@ -721,3 +721,18 @@ img.ProseMirror-separator {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ───────────── History ───────────── */
+.word-diff { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.word-diff del, .word-diff ins { border-radius: 3px; padding: 1px 2px; }
+.word-diff del { background: var(--danger-soft); color: var(--danger); text-decoration: line-through; }
+.word-diff ins { background: var(--success-soft); color: var(--success); text-decoration: underline; text-underline-offset: 3px; }
+.ai-compare { display: grid; gap: 4px; font-size: 0.82rem; color: var(--text-2); }
+.history-list { grid-template-rows: 1fr; }
+.history-note { display: grid; gap: 2px; padding: 8px 12px; font: 600 0.88rem var(--sans); color: var(--text-2); }
+.history-note small { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
+.compare-with { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; font-size: 0.88rem; }
+.compare-with select { width: auto; max-width: 100%; }
+.version-fields { display: grid; gap: 20px; margin: 0; }
+.version-fields dt { font-weight: 700; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+.version-fields dd { margin: 0; color: var(--text); }
