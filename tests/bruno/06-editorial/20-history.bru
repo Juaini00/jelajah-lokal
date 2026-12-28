@@ -1,0 +1,34 @@
+meta {
+  name: GET draft history lists every kept version and who made it
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/api/admin/articles/{{editorialArticleId}}/history
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{apiPublicOrigin}}
+  X-CSRF-Token: {{adminCsrfToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  const versions = res.getBody().data.filter((event) => event.hasVersion);
+  bru.setVar("firstVersion", versions[versions.length - 1].revision);
+  bru.setVar("editorialArticleRevision", versions[0].revision);
+}
+
+tests {
+  test("newest first, from the created draft, without the text itself", function () {
+    const events = res.getBody().data;
+    expect(events[events.length - 1].action).to.equal("created");
+    expect(events.every((event) => event.actor && !("draft" in event) && !("content" in event))).to.equal(true);
+  });
+}

@@ -1,0 +1,34 @@
+meta {
+  name: POST create a key for one agent
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/admin/mcp-keys
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Origin: {{apiPublicOrigin}}
+  X-CSRF-Token: {{adminCsrfToken}}
+}
+
+body:json {
+  {
+    "name": "bruno-{{$timestamp}}",
+    "expiresInDays": 1
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.secret: startsWith jlmcp_
+}
+
+script:post-response {
+  bru.setVar("agentKeyId", res.getBody().data.key.id);
+  bru.setVar("agentKey", res.getBody().data.secret);
+}

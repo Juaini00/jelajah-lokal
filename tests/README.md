@@ -26,9 +26,10 @@ tests/bruno/
   05-articles/ (01..21)      draft CRUD, revision conflicts, publish/unpublish guards,
                               draft/published isolation, referential delete protection,
                               delete-only-when-unpublished
-  06-editorial/ (01..19)     Editorial Assistant: list/usage, generate/apply contracts,
-                              ownership, conflict, idempotency, cache-hit (T-04,T-09..T-15)
-  07-mcp/                    X-MCP-API-Key enforcement, five-tool allowlist
+  06-editorial/ (01..27)     Editorial Assistant: list/usage, generate/apply contracts,
+                              ownership, conflict, idempotency, cache-hit (T-04,T-09..T-15);
+                              draft history, restore and preview links
+  07-mcp/                    X-MCP-API-Key enforcement, five-tool allowlist, agent keys
   08-logout/                 cleanup + logout + server-side session revocation
 ```
 
@@ -76,7 +77,7 @@ There is no mock flag in the application. Tests swap the Gemini client instead:
 - Against `app.main:app` with real keys, the `06-editorial` requests accept `200` or `503 AI_NOT_CONFIGURED` and check
   only the shape of the answer, never its text.
 - The editorial MCP server gets the same fake client. Its tools, from reading a draft to applying metadata, are tested in
-  `apps/api/tests/test_mcp.py`; the `07-mcp` folder covers the key, `initialize` and `tools/list`.
+  `apps/api/tests/test_mcp.py`; the `07-mcp` folder covers the keys, `initialize` and `tools/list`.
 
 ## Good to know
 
@@ -95,7 +96,7 @@ There is no mock flag in the application. Tests swap the Gemini client instead:
 
 # Browser tests
 
-`tests/e2e/` holds Playwright tests of the built reader site and editor, with axe on each page: reading an article, filter, search, 404 and 503 pages, no JavaScript, signing in, a draft from the AI suggestion to publishing and unpublishing, and a revision conflict. They start everything themselves: the API with the fake AI client on port 8100, the reader site on 4421, and a second one without an API on 4422.
+`tests/e2e/` holds Playwright tests of the built reader site and editor, with axe on each page: reading an article, filter, search, 404 and 503 pages, no JavaScript, signing in, a draft from the AI suggestion to publishing and unpublishing, a revision conflict, autosave, draft history, preview links and agent keys. They start everything themselves: the API with the fake AI client on port 8100, the reader site on 4421, and a second one without an API on 4422.
 
 They need an empty PostgreSQL database with pgvector whose name ends in `_e2e`. They fill it and never touch another one.
 

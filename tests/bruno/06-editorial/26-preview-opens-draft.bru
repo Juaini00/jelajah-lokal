@@ -1,0 +1,29 @@
+meta {
+  name: GET preview with a signed token returns the draft without private fields
+  type: http
+  seq: 26
+}
+
+get {
+  url: {{baseUrl}}/api/public/preview
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{apiContentToken}}
+  X-Preview-Token: {{previewToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("never stored by a cache", function () {
+    expect(res.getHeader("cache-control")).to.include("no-store");
+  });
+  test("no owner, ids or history", function () {
+    expect(res.getBody().data).to.not.have.any.keys("documentId", "ownerId", "history");
+  });
+}

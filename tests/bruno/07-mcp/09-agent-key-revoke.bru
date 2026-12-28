@@ -1,0 +1,21 @@
+meta {
+  name: POST revoke an agent key
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/admin/mcp-keys/{{agentKeyId}}/revoke
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{apiPublicOrigin}}
+  X-CSRF-Token: {{adminCsrfToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.revokedAt: isString
+}

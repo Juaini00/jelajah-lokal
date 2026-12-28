@@ -1,0 +1,25 @@
+meta {
+  name: GET one kept version returns its text
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/api/admin/articles/{{editorialArticleId}}/versions/{{firstVersion}}
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{apiPublicOrigin}}
+  X-CSRF-Token: {{adminCsrfToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.content.title: isString
+}
+
+script:post-response {
+  bru.setVar("firstVersionExcerpt", res.getBody().data.content.excerpt);
+}
