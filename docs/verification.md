@@ -145,3 +145,19 @@ Not checked: real Gemini embeddings, so neither the quality nor the threshold of
 | Smoke test against the live site | Passed |
 
 Not checked: the editorial AI evaluation with real Gemini; the smoke test started by a Vercel deploy, which only works once the workflow is on `main`.
+
+## 13. Draft history, preview and agent keys (2026-12-28)
+
+| Check | Result |
+|---|---|
+| Backend tests | 130 passed (116 before) |
+| Vitest, reader site and editor | 130 passed (119 before) |
+| Playwright with axe, 1280px | 17 passed (14 before) |
+| Bruno 4.4.0 | 103 requests, 169 tests, 147 assertions passed |
+| Migration 0004 up, down to 0003, and up again on an empty database | Passed, and the models match the schema |
+| Two saves at the same instant with the same revision | One is saved, the other gets 409. Before the row lock both answered 200 and one was lost |
+| Autosave after someone else saved | Their version stays, the text on screen stays, and the editor asks to review |
+| Preview page | 200 with `no-store`, `noindex, nofollow` and `no-referrer`; 404 with a changed token; the article address itself stays 404 |
+| Revoked, expired and wrong agent keys | 401 |
+
+Not checked: migration 0004 on Neon, preview links between the production API and Vercel, and a real agent moving from the shared key.

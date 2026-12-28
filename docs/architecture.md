@@ -27,7 +27,7 @@ No native-Strapi claims or compatibility aliases are needed: callers use the Fas
 Reader -> Astro server -> published-only FastAPI API -> PostgreSQL
 Reader browser -> Cloudinary HTTPS delivery
 Editor -> FastAPI-served /admin/ -> cookie-authenticated REST -> shared services
-Authorized MCP client -> /mcp -> fixed service principal -> shared services
+Authorized MCP client -> /mcp -> principal of its key -> shared services
 Editorial services -> persisted reservation/lease -> Gemini -> validated result
 ```
 
@@ -56,6 +56,16 @@ An article has a mutable draft revision and a separately stored published repres
 
 Draft creation permits incomplete writing. Save accepts the expected revision and rejects stale writes with `409 ARTICLE_CHANGED`. Publish locks/validates the complete current draft and atomically replaces the snapshot; required relations, safe cover, alt text, >=150 meaningful words, and field limits must pass. Published slugs cannot change in P0. Operational claims require a genuinely checked date; sample content must not fabricate one. The article keeps the date of its first publish (`first_published_at`); readers see it as the publication date and lists sort by it, while each publish moves `updatedAt`. Unpublishing and publishing again keeps the first date, because the guide was already public then. Dates set by migration 0002 come from the snapshot that was live at that time. Earlier snapshots were deleted on each republish, so for those guides the real first date may be older. Unpublish removes the snapshot from the API at once and from cached reader pages within the limit described above. Draft-only/nonexistent slugs return the same public 404. Only unpublished articles may be deleted. Relations referenced by either a draft or a snapshot remain protected from deletion.
 
+## Draft history, activity and preview
+
+- **Every change adds one row** to `draft_events`, in the same transaction: who (person or agent), when, what, and the full draft if its content changed. Full versions instead of differences: a draft takes about 2–4 KB, so restoring stays one simple read. There is no automatic cleanup.
+- **Autosaves by one person within 10 minutes become one version**, so a writing session does not bury the versions made on purpose. Content that existed before migration 0004 is kept as a "before history" version at the first change.
+- **Restoring writes an old version as a new draft revision** of the same article. It never publishes, keeps the current address, and leaves out a category, author or photo that no longer exists (the editor is told). It needs the current revision, like every save.
+- **Deleting an article deletes its versions**, because the text should be gone. The activity log keeps the line with title, person and time.
+- **Saves lock the article row** before comparing revisions. Without the lock, two saves in the same instant both succeeded and one was lost.
+- **Autosave** runs 5 seconds after the last key press and at least every 30 seconds while typing. It sends the revision it started from. If someone else saved in between, it stops, keeps the text on screen, and asks the person to review. It never publishes.
+- **Preview links** open `/pratinjau/{token}` on the reader site, drawn by the same component as a published guide. The token holds the article ID and an expiry one hour ahead, signed with a key derived from `ADMIN_SESSION_SECRET`; nothing is stored. The page is `noindex`, `no-store` and `no-referrer`. Anyone with the link can read the draft, including later saves, until it expires. One link cannot be revoked; changing `ADMIN_SESSION_SECRET` ends all of them. The link appears in the reader host's request logs.
+
 ## Rich-block API (body schema version 1)
 
 `body` is a structured `Block[]`, not arbitrary HTML. Text inlines are `{type:"text",text,bold?,italic?}`; links are `{type:"link",url,children:TextInline[]}`. Blocks are paragraph, heading (level 2 or 3), quote, ordered/unordered list (`items:Inline[][]`), and image (`mediaDocumentId`, `alt`, optional `caption`). Public detail image blocks additionally resolve safe media values for rendering.
@@ -71,7 +81,8 @@ Public articles support `page` (1–1000), `pageSize` (1–12), category slug an
 | `API_CONTENT_TOKEN` bearer token | Published public API, from Astro's server | Private drafts, admin mutations, media uploads, editorial requests, MCP |
 | Opaque HttpOnly session cookie | Private REST with current principal/role permissions | MCP identity or browser-stored long-lived credentials |
 | Session-bound `X-CSRF-Token` | Every `/api/admin/articles`, `/api/admin/categories`, `/api/admin/authors`, `/api/admin/media` and `/api/admin/editorial/*` request — enforced router-wide, including plain `GET` reads, not only mutations — plus `POST /api/admin/logout`, all with an approved `Origin` | Replacement for session authentication; `POST /api/admin/login` and `GET /api/admin/session` (no session/CSRF token exists yet or is only being read) |
-| `MCP_API_KEY` in `X-MCP-API-Key` | Every `/mcp` request, including initialize/discovery | REST login/publication, caller-selected roles |
+| Agent key (or the older shared `MCP_API_KEY`) in `X-MCP-API-Key` | Every `/mcp` request, including initialize/discovery | REST login/publication, caller-selected roles |
+| Signed preview token in a link | Reading one saved draft on the reader site, for one hour | Any other draft, any change |
 | None | `/mcp-public` when switched on: published guides, read only | Drafts, any editorial tool |
 | Cloudinary/Gemini/database/session secrets | Backend or provider secret stores | Public-prefixed env values, frontend bundles, logs or screenshots |
 
@@ -79,7 +90,9 @@ Login is limited to 5 failures per 15 minutes per username and per address, coun
 
 Login requires an explicitly allowed origin; `GET /api/admin/session` only requires the session cookie, since it is how a client first learns its `csrfToken`. Every other `/api/admin/*` request — including plain `GET` list/detail reads under articles, categories, authors, media, and editorial, not only `POST`/`PATCH`/`DELETE` mutations — requires both an allowed exact origin and the session-bound `X-CSRF-Token`, enforced as a router-level dependency rather than per-mutation. Production/staging use HTTPS, `Secure`, `HttpOnly`, `SameSite=Strict` cookies and enforced expiry. Logout revokes the database session. Private bootstrap creates named admin/editor accounts; there is no seeded default administrator or public registration. Admin can access all articles; editors only their owned articles, with permitted taxonomy/media management. Permissions are checked by services as well as routes, including request ownership at apply time.
 
-MCP exposes exactly `list_drafts`, `read_draft`, `generate_metadata`, `apply_metadata`, and `read_usage`. It has no publish, unpublish, delete, SQL, filesystem, environment, schema or secret tools. Key comparisons are constant-time and occur before protocol/tool handling. The shared key maps to one server-controlled admin-equivalent service principal. **All clients with that key share the same identity and editorial-request ownership; this does not provide per-agent attribution.** Use access-controlled key distribution and rotate deliberately; do not pretend client names establish independent principals.
+**Decision, 2026-12-28:** at the owner's request, keys per agent replace the one shared key of PRD section 9.5.
+
+MCP exposes exactly `list_drafts`, `read_draft`, `generate_metadata`, `apply_metadata`, and `read_usage`. It has no publish, unpublish, delete, SQL, filesystem, environment, schema or secret tools. The key is checked on every request, before protocol/tool handling. Each agent has its own key and its own principal, so the activity log names it and its editorial requests are its own. The database holds only a SHA-256 hash (the keys are 256 random bits, so a slow password hash adds nothing), a short hint, the expiry (at most 365 days), the last use and the revocation time. Revoking works from the next request. All agents have the same rights: the five tools on every draft. `MCP_API_KEY` is the older shared key. It still works while it is set, with one identity for all its clients; leave it empty to accept agent keys only ([how to move](operations.md#move-from-the-shared-mcp-key-to-agent-keys)).
 
 ## Persistent AI workflow and failure semantics
 

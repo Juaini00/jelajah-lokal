@@ -16,7 +16,7 @@ Updated 2026-12-27. The site has been live since 2026-10-07: reader site on Verc
 
 ## Merged, waiting for the next API deploy
 
-The API on FastAPI Cloud is deployed by hand. Run migrations 0002 and 0003 first ([deployment.md](deployment.md#redeploy)).
+The API on FastAPI Cloud is deployed by hand. Run migrations 0002, 0003 and 0004 first ([deployment.md](deployment.md#redeploy)).
 
 - At most 3 SQL queries per public endpoint.
 - Stable first publication date.
@@ -26,6 +26,7 @@ The API on FastAPI Cloud is deployed by hand. Run migrations 0002 and 0003 first
 - Article counts on the category chips, and tag pages. The reader site leaves both out until the API has them.
 - The checked date of an article accepts today in every time zone.
 - Updated Pillow, pyasn1 and OpenTelemetry (known vulnerabilities).
+- Draft history, activity log, preview links, autosave and one MCP key per agent (migration 0004). Preview links also need `SITE_URL`.
 - JSON request logs, AI usage numbers, optional error tracking, and the cleanup command.
 
 ## Known gaps
@@ -35,7 +36,6 @@ The API on FastAPI Cloud is deployed by hand. Run migrations 0002 and 0003 first
 - Search by meaning has not run with the real Gemini service: its threshold is a placeholder and there are no quality numbers ([evals/search](../evals/search/README.md)).
 - The Neon region is unconfirmed ([deployment.md](deployment.md)).
 - The contract says the AI token count includes the instructions and schema; the code counts the article text only.
-- `apply` compares revisions but does not lock the request and draft rows, as the contract asks.
 - `apps/web/src/lib/server/contracts.ts` still holds hand-written types instead of the generated `contracts/api.d.ts`.
 - The editorial AI evaluation has not run with the real Gemini service, so there are no quality numbers ([evals/editorial](../evals/editorial/README.md)).
-- No draft preview, revision history, autosave or per-agent MCP keys.
+- Draft versions are kept without a limit; nothing cleans them up. A preview link cannot be withdrawn before it expires.

@@ -23,7 +23,7 @@ git push origin main                              # Vercel rebuilds the public s
 ```
 After a production deploy on Vercel, the workflow `Smoke test` reads the home page, the list, one article, the sitemap and the API's two health routes. After an API deploy, start it by hand: GitHub, Actions, Smoke test, Run workflow; or `node scripts/smoke.mjs https://jelajah-lokal.vercel.app https://jelajah-lokal.fastapicloud.dev`.
 
-Run migrations before deploying the API, and deploy the API before pushing the reader site when both changed: `/cari` needs the API's search endpoint. Migrations 0002 and 0003 only add columns, tables and two extensions (`vector`, `pg_trgm`), so the previous API release keeps working after them. After the first deploy with search, run `python -m scripts.index_search` once with the production `DATABASE_URL` ([operations.md](operations.md#search-index)).
+Run migrations before deploying the API, and deploy the API before pushing the reader site when both changed: `/cari` needs the API's search endpoint. Migrations 0002, 0003 and 0004 only add columns, tables and two extensions (`vector`, `pg_trgm`), so the previous API release keeps working after them. After the first deploy with search, run `python -m scripts.index_search` once with the production `DATABASE_URL` ([operations.md](operations.md#search-index)).
 
 Env vars: `uv run --directory apps/api fastapi cloud env list` and `vercel env ls`. Migrations: run `alembic upgrade head` with `DATABASE_URL` set to the Neon **direct** URL (host without `-pooler`).
 
@@ -48,7 +48,7 @@ The `fastapi[standard]` dependency in `apps/api/pyproject.toml` provides the off
 
 ### Required configuration before a real deploy
 
-Set these as FastAPI Cloud project secrets/environment variables (never commit them, never put them in a public-prefixed name): `DATABASE_URL`, `DATABASE_DIRECT_URL`, `ADMIN_SESSION_SECRET`, `ADMIN_COOKIE_SECURE=true`, `ADMIN_ALLOWED_ORIGINS` (production admin origin only), `CORS_ALLOWED_ORIGINS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_ENABLED`, `MCP_API_KEY`, `MCP_ALLOWED_HOSTS` (production host only), `MEDIA_ALLOWED_HOSTS`, `ENVIRONMENT=production`. Optional: `CLIENT_IP_HEADER=cf-connecting-ip` (per-address login limit; the API's responses come through Cloudflare, which overwrites this header) and `SENTRY_DSN`. For search by meaning: `SEARCH_SEMANTIC_ENABLED=true` (uses `GEMINI_API_KEY`). For the reader MCP: `MCP_PUBLIC_ENABLED=true` and `SITE_URL` (the reader site's HTTPS origin), with the API's own host in `MCP_ALLOWED_HOSTS`. Both are off by default.
+Set these as FastAPI Cloud project secrets/environment variables (never commit them, never put them in a public-prefixed name): `DATABASE_URL`, `DATABASE_DIRECT_URL`, `ADMIN_SESSION_SECRET`, `ADMIN_COOKIE_SECURE=true`, `ADMIN_ALLOWED_ORIGINS` (production admin origin only), `CORS_ALLOWED_ORIGINS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_ENABLED`, `MCP_ALLOWED_HOSTS` (production host only), `SITE_URL` (the reader site's HTTPS origin, for preview links), `MEDIA_ALLOWED_HOSTS`, `ENVIRONMENT=production`. Optional: `MCP_API_KEY` (the older shared key; [agent keys](operations.md#move-from-the-shared-mcp-key-to-agent-keys) replace it), `CLIENT_IP_HEADER=cf-connecting-ip` (per-address login limit; the API's responses come through Cloudflare, which overwrites this header) and `SENTRY_DSN`. For search by meaning: `SEARCH_SEMANTIC_ENABLED=true` (uses `GEMINI_API_KEY`). For the reader MCP: `MCP_PUBLIC_ENABLED=true` and `SITE_URL`, with the API's own host in `MCP_ALLOWED_HOSTS`. Both are off by default.
 
 Run migrations against the production database before or immediately after the first deploy that depends on them:
 
@@ -95,7 +95,7 @@ No separate deployment step — Cloudinary is a managed SaaS accessed via `CLOUD
 1. `GET /healthz` and `GET /readyz` on the deployed API both return 200.
 2. Public reader site loads and successfully fetches from the deployed API (`API_URL` points at the deployed backend, not localhost).
 3. Admin login works over HTTPS with `Secure`, `HttpOnly`, `SameSite=Strict` cookies (`ADMIN_COOKIE_SECURE=true` in production).
-4. `/mcp` rejects requests without a valid `X-MCP-API-Key` and accepts them with the production `MCP_API_KEY`.
+4. `/mcp` rejects requests without a valid `X-MCP-API-Key` and accepts them with an agent key created in the editor.
 5. Record URLs, response codes and times in `docs/verification.md`.
 
 ## Open items
