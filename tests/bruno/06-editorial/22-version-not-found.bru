@@ -1,0 +1,21 @@
+meta {
+  name: GET a version that does not exist
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{baseUrl}}/api/admin/articles/{{editorialArticleId}}/versions/99999
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{apiPublicOrigin}}
+  X-CSRF-Token: {{adminCsrfToken}}
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.code: eq VERSION_NOT_FOUND
+}

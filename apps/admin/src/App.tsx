@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Eye, EyeOff, FileText, Images, LogIn, LogOut, Menu, Sparkles, Tags, UserRound, WifiOff, X } from 'lucide-react'
+import { Eye, EyeOff, FileText, History, Images, KeyRound, LogIn, LogOut, Menu, Sparkles, Tags, UserRound, WifiOff, X } from 'lucide-react'
 import { api, describeError, isApiError, login, sessionStore, useSession } from './lib/api'
 import { Link, mayLeave, navigate, useLocation } from './lib/router'
 import type { Session } from './lib/types'
@@ -13,6 +13,9 @@ import { EmptyState, Skeleton, Spinner } from './ui/controls'
 const loadEditor = () => import('./pages/ArticleEditor')
 const ArticleEditorPage = lazy(() => loadEditor().then(m => ({ default: m.ArticleEditorPage })))
 const Assistant = lazy(() => import('./pages/Assistant').then(m => ({ default: m.Assistant })))
+const HistoryPage = lazy(() => import('./pages/History').then(m => ({ default: m.HistoryPage })))
+const Activity = lazy(() => import('./pages/Activity').then(m => ({ default: m.Activity })))
+const AgentKeys = lazy(() => import('./pages/AgentKeys').then(m => ({ default: m.AgentKeys })))
 const MediaLibrary = lazy(() => import('./pages/MediaLibrary').then(m => ({ default: m.MediaLibrary })))
 const Taxonomy = lazy(() => import('./pages/Taxonomy').then(m => ({ default: m.Taxonomy })))
 
@@ -21,6 +24,7 @@ const nav = [
   { group: 'Taksonomi', items: [{ to: '/categories', label: 'Kategori', icon: Tags }, { to: '/authors', label: 'Penulis', icon: UserRound }] },
   { group: 'Bantuan AI', items: [{ to: '/assistant', label: 'Editorial Assistant', icon: Sparkles }] },
 ]
+const adminNav = { group: 'Pengelolaan', items: [{ to: '/activity', label: 'Aktivitas', icon: History }, { to: '/agent-keys', label: 'Kunci agen', icon: KeyRound }] }
 
 function useOnline() {
   return useSyncExternalStore(listener => {
@@ -83,25 +87,28 @@ function LoginScreen() {
 }
 
 function Page({ path }: { path: string }) {
-  const [, section, id] = path.split('/')
+  const [, section, id, view] = path.split('/')
   useEffect(() => {
-    const titles: Record<string, string> = { articles: id ? 'Edit artikel' : 'Artikel', media: 'Media', categories: 'Kategori', authors: 'Penulis', assistant: 'Editorial Assistant' }
+    const titles: Record<string, string> = { articles: view ? 'Riwayat draft' : id ? 'Edit artikel' : 'Artikel', media: 'Media', categories: 'Kategori', authors: 'Penulis', assistant: 'Editorial Assistant', activity: 'Aktivitas', 'agent-keys': 'Kunci agen' }
     document.title = `${titles[section] ?? 'Admin'} · Jelajah Lokal`
-  }, [section, id])
+  }, [section, id, view])
   // Links change the page without a reload, so move keyboard and screen reader focus to the new content.
   const firstPage = useRef(true)
   useEffect(() => {
     if (!section) return
     if (!firstPage.current) document.getElementById('main')?.focus({ preventScroll: true })
     firstPage.current = false
-  }, [section, id])
+  }, [section, id, view])
   useEffect(() => { if (!section) void navigate('/articles', { replace: true, force: true }) }, [section])
 
-  if (section === 'articles') return id ? <ArticleEditorPage id={id} /> : <ArticlesList />
+  if (section === 'articles' && id && view === 'history') return <HistoryPage key={id} id={id} />
+  if (section === 'articles' && !view) return id ? <ArticleEditorPage id={id} /> : <ArticlesList />
   if (section === 'media') return <MediaLibrary />
   if (section === 'categories') return <Taxonomy kind="categories" />
   if (section === 'authors') return <Taxonomy kind="authors" />
   if (section === 'assistant') return <Assistant />
+  if (section === 'activity') return <Activity />
+  if (section === 'agent-keys') return <AgentKeys />
   if (!section) return null
   return <div className="page"><EmptyState icon={<X size={28} />} title="Halaman tidak ditemukan" action={<Link to="/articles" className="btn btn-primary">Ke daftar artikel</Link>} /></div>
 }
@@ -130,7 +137,7 @@ function Shell({ session }: { session: Session }) {
     <aside aria-label="Menu" className={`sidebar ${navOpen ? 'open' : ''}`}>
       <div className="brand"><span className="brand-mark">JL</span><span><strong>Jelajah Lokal</strong><small>Editorial</small></span></div>
       <nav aria-label="Navigasi utama">
-        {nav.map(group => <div key={group.group} className="nav-group">
+        {[...nav, ...(session.principal.role === 'admin' ? [adminNav] : [])].map(group => <div key={group.group} className="nav-group">
           <span className="nav-group-label">{group.group}</span>
           {group.items.map(item => {
             const active = path === item.to || path.startsWith(`${item.to}/`)

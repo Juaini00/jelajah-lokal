@@ -7,6 +7,7 @@ import { keys, useUsage } from '../lib/queries'
 import type { Applied, Article, Generated, MetadataField, Review, Writing } from '../lib/types'
 import { LIMITS, bodyText, codePoints, countWords, tagIssue } from '../lib/validation'
 import { ErrorBanner, Spinner, TagInput } from '../ui/controls'
+import { WordDiff } from '../ui/diff'
 import { toast } from '../ui/feedback'
 
 export interface AiControls { suggest: () => void }
@@ -23,11 +24,12 @@ interface Suggestion { response: Generated; revision: number; values: { excerpt:
  * Inline Gemini assistance for the open article. Both actions read the *saved* draft (saving first when needed);
  * metadata suggestions are applied only on explicit confirmation, the claim review never changes the article.
  */
-export function AiPanel({ controls, article, draft, dirty, ensureSaved, onApplied, onInsert, onHighlight, onMarkOperational }: {
+export function AiPanel({ controls, article, draft, dirty, saving, ensureSaved, onApplied, onInsert, onHighlight, onMarkOperational }: {
   controls: Ref<AiControls>
   article: Article
   draft: Writing
   dirty: boolean
+  saving: boolean
   ensureSaved: () => Promise<Article | null>
   onApplied: (article: Article) => void
   onInsert: (values: Partial<Pick<Writing, MetadataField>>) => void
@@ -130,11 +132,11 @@ export function AiPanel({ controls, article, draft, dirty, ensureSaved, onApplie
     <p className="muted small">Gemini membaca draft tersimpan. Anda yang memutuskan apa yang dipakai — tidak ada yang terbit otomatis.</p>
 
     <div className="ai-actions">
-      <button type="button" className="ai-action" onClick={() => void suggest()} disabled={busy !== null || !!blocker}>
+      <button type="button" className="ai-action" onClick={() => void suggest()} disabled={busy !== null || saving || !!blocker}>
         {busy === 'suggest' ? <Spinner /> : <Sparkles size={16} />}
         <span><b>{busy === 'suggest' ? 'Gemini sedang menulis…' : 'Usulkan ringkasan, SEO & tag'}</b><small>{dirty ? 'Menyimpan draft dulu' : '1 proses kuota'}</small></span>
       </button>
-      <button type="button" className="ai-action" onClick={() => void runReview()} disabled={busy !== null || !!blocker}>
+      <button type="button" className="ai-action" onClick={() => void runReview()} disabled={busy !== null || saving || !!blocker}>
         {busy === 'review' ? <Spinner /> : <ClipboardCheck size={16} />}
         <span><b>{busy === 'review' ? 'Memeriksa artikel…' : 'Periksa klaim & kelengkapan'}</b><small>Harga, jadwal, akses yang perlu diverifikasi</small></span>
       </button>
@@ -151,6 +153,7 @@ export function AiPanel({ controls, article, draft, dirty, ensureSaved, onApplie
       {(['excerpt', 'metaDescription', 'tags'] as const).map(field => {
         const error = suggestion.selected[field] ? fieldError(field, suggestion) : ''
         const current = field === 'tags' ? draft.tags.join(', ') : draft[field]
+        const suggested = field === 'tags' ? suggestion.values.tags.join(', ') : suggestion.values[field]
         const set = (patch: Partial<Suggestion['values']>) => setSuggestion(s => s && { ...s, values: { ...s.values, ...patch } })
         return <div key={field} className={`ai-field ${suggestion.selected[field] ? '' : 'off'}`}>
           <label className="check-row">
@@ -162,11 +165,13 @@ export function AiPanel({ controls, article, draft, dirty, ensureSaved, onApplie
             ? <TagInput id="ai-tags" label="Usulan Tag" value={suggestion.values.tags} onChange={tags => set({ tags })} max={LIMITS.tags} invalid={!!error} />
             : <textarea rows={field === 'excerpt' ? 4 : 3} value={suggestion.values[field]} onChange={e => set({ [field]: e.target.value })} aria-label={`Usulan ${fieldLabel[field]}`} />}
           {error && <p className="field-error">{error}</p>}
-          <small className="ai-current">Saat ini: {current ? <span>{current}</span> : <em>kosong</em>}</small>
+          {!current ? <small className="ai-current">Saat ini: <em>kosong</em></small>
+            : current === suggested ? <small className="ai-current">Sama dengan isi sekarang.</small>
+              : <div className="ai-compare"><small className="ai-current">Dibanding isi sekarang:</small><WordDiff before={current} after={suggested} /></div>}
         </div>
       })}
       {suggestionStale && !dirty && <p className="field-hint">Draft berubah sejak usulan dibuat — usulan akan dimasukkan ke formulir, bukan langsung disimpan.</p>}
-      <button type="button" className="btn btn-primary btn-block" onClick={() => void apply()} disabled={busy !== null || !chosen.length || invalid}>
+      <button type="button" className="btn btn-primary btn-block" onClick={() => void apply()} disabled={busy !== null || saving || !chosen.length || invalid}>
         {busy === 'apply' ? <><Spinner />Menerapkan…</> : <><Check size={16} />{dirty || suggestionStale ? 'Masukkan ke formulir' : 'Terapkan ke draft'}{chosen.length ? ` (${chosen.length})` : ''}</>}
       </button>
     </div>}

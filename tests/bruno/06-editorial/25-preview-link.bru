@@ -1,0 +1,25 @@
+meta {
+  name: POST preview makes a temporary link
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/api/admin/articles/{{editorialArticleId}}/preview
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{apiPublicOrigin}}
+  X-CSRF-Token: {{adminCsrfToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.url: contains /pratinjau/
+}
+
+script:post-response {
+  bru.setVar("previewToken", res.getBody().data.url.split("/").pop());
+}

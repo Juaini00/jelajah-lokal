@@ -94,3 +94,18 @@ test('only complete public pages are cached by the CDN', () => {
   assert.deepEqual(policy(true), ['public, max-age=30, must-revalidate', 'public, max-age=60, stale-while-revalidate=300']);
   for (const result of [policy(false), policy(true, 503), policy(true, 404), policy(true, 200, { 'Set-Cookie': 'a=b' })]) assert.deepEqual(result, ['no-store', null]);
 });
+
+const draft = {
+  slug: 'danau', title: 'Danau', excerpt: '', metaDescription: '', tags: [], sourceLinks: [], informationCheckedAt: null, operationalClaims: false, coverCaption: '', imageCredit: '', imageSourceUrl: '', regionLabel: '',
+  category: null, author: null, cover: null, publishedAt: null, readingTimeMinutes: 1, body: [], updatedAt: '2026-12-28T01:00:00Z', revision: 2, expiresAt: '2026-12-28T02:00:00Z',
+};
+test('a preview may be incomplete, and its token stays out of addresses and logs', async () => {
+  let request;
+  server.once('request', incoming => { request = incoming; });
+  respond = response => send(response, 200, { data: draft });
+  assert.deepEqual((await contentApi().preview('preview-token')).data, draft);
+  assert.deepEqual([request.url, request.headers['x-preview-token']], ['/api/public/preview', 'preview-token']);
+  respond = response => send(response, 200, { data: { ...draft, expiresAt: undefined } });
+  await assert.rejects(contentApi().preview('preview-token'));
+  assert.ok(!logs.join('\n').includes('preview-token'));
+});

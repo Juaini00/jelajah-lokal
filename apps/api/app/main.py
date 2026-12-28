@@ -17,7 +17,7 @@ from app.errors import register_errors
 from app.mcp_public import build_public_mcp
 from app.mcp_server import build_mcp
 from app.observability import add_request_log, configure_error_tracking, configure_logging, count_queries
-from app.routers import admin_auth, admin_content, admin_editorial, public
+from app.routers import admin_auth, admin_content, admin_editorial, admin_keys, public
 from app.services.gemini import GeminiClient, get_gemini_client
 
 # Built by `pnpm --filter admin build` (vite outDir); lives inside apps/api so `fastapi deploy` uploads it.
@@ -113,6 +113,7 @@ def create_app(gemini: Callable[[Settings], GeminiClient] = get_gemini_client) -
     app.include_router(admin_auth.router)
     app.include_router(admin_content.router)
     app.include_router(admin_editorial.router)
+    app.include_router(admin_keys.router)
 
     if editorial_mcp:
         app.mount('/mcp', editorial_mcp[1])

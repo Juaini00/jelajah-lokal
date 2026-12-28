@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Draft Preview */
+        get: operations["draft_preview_api_public_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/login": {
         parameters: {
             query?: never;
@@ -222,6 +239,91 @@ export interface paths {
         put?: never;
         /** Unpublish Article */
         post: operations["unpublish_article_api_admin_articles__article_id__unpublish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{article_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Article History */
+        get: operations["article_history_api_admin_articles__article_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{article_id}/versions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Article Version */
+        get: operations["article_version_api_admin_articles__article_id__versions__revision__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{article_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Article */
+        post: operations["restore_article_api_admin_articles__article_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{article_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Article */
+        post: operations["preview_article_api_admin_articles__article_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity */
+        get: operations["activity_api_admin_activity_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -439,6 +541,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/mcp-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Keys */
+        get: operations["list_keys_api_admin_mcp_keys_get"];
+        put?: never;
+        /** Create Key */
+        post: operations["create_key_api_admin_mcp_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mcp-keys/{key_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Key */
+        post: operations["revoke_key_api_admin_mcp_keys__key_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -477,6 +614,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Actor */
+        Actor: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "user" | "agent";
+        };
         /** ApplyInput */
         ApplyInput: {
             /**
@@ -757,6 +904,11 @@ export interface components {
             featured: boolean;
             /** Revision */
             revision: number;
+            /**
+             * Autosave
+             * @default false
+             */
+            autosave: boolean;
         };
         /** Author */
         Author: {
@@ -861,6 +1013,12 @@ export interface components {
             /** Height */
             height: number;
         };
+        /** CreatedMcpKey */
+        CreatedMcpKey: {
+            key: components["schemas"]["McpKeyDTO"];
+            /** Secret */
+            secret: string;
+        };
         /** Data[ArticleDraft] */
         Data_ArticleDraft_: {
             data: components["schemas"]["ArticleDraft"];
@@ -873,21 +1031,45 @@ export interface components {
         Data_Category_: {
             data: components["schemas"]["Category"];
         };
+        /** Data[CreatedMcpKey] */
+        Data_CreatedMcpKey_: {
+            data: components["schemas"]["CreatedMcpKey"];
+        };
         /** Data[Deleted] */
         Data_Deleted_: {
             data: components["schemas"]["Deleted"];
+        };
+        /** Data[DraftPreview] */
+        Data_DraftPreview_: {
+            data: components["schemas"]["DraftPreview"];
+        };
+        /** Data[DraftVersion] */
+        Data_DraftVersion_: {
+            data: components["schemas"]["DraftVersion"];
         };
         /** Data[LoggedOut] */
         Data_LoggedOut_: {
             data: components["schemas"]["LoggedOut"];
         };
+        /** Data[McpKeyDTO] */
+        Data_McpKeyDTO_: {
+            data: components["schemas"]["McpKeyDTO"];
+        };
         /** Data[Media] */
         Data_Media_: {
             data: components["schemas"]["Media"];
         };
+        /** Data[PreviewLink] */
+        Data_PreviewLink_: {
+            data: components["schemas"]["PreviewLink"];
+        };
         /** Data[PublicArticleDetail] */
         Data_PublicArticleDetail_: {
             data: components["schemas"]["PublicArticleDetail"];
+        };
+        /** Data[RestoredDraft] */
+        Data_RestoredDraft_: {
+            data: components["schemas"]["RestoredDraft"];
         };
         /** Data[SessionDTO] */
         Data_SessionDTO_: {
@@ -908,6 +1090,16 @@ export interface components {
             /** Data */
             data: components["schemas"]["Category"][];
         };
+        /** Data[list[DraftEventDTO]] */
+        Data_list_DraftEventDTO__: {
+            /** Data */
+            data: components["schemas"]["DraftEventDTO"][];
+        };
+        /** Data[list[McpKeyDTO]] */
+        Data_list_McpKeyDTO__: {
+            /** Data */
+            data: components["schemas"]["McpKeyDTO"][];
+        };
         /** Data[list[Media]] */
         Data_list_Media__: {
             /** Data */
@@ -920,6 +1112,106 @@ export interface components {
              * @constant
              */
             deleted: true;
+        };
+        /** DraftEventDTO */
+        DraftEventDTO: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Articledocumentid */
+            articleDocumentId: string | null;
+            /** Articletitle */
+            articleTitle: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "baseline" | "created" | "saved" | "metadata_applied" | "restored" | "published" | "unpublished" | "deleted";
+            actor: components["schemas"]["Actor"] | null;
+            /** Revision */
+            revision: number;
+            /** Autosave */
+            autosave: boolean;
+            /** Fields */
+            fields: string[];
+            /** Restoredfrom */
+            restoredFrom: number | null;
+            /** Hasversion */
+            hasVersion: boolean;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
+         * DraftPreview
+         * @description A saved draft in the shape of a published article. What is still missing is null.
+         */
+        DraftPreview: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Excerpt */
+            excerpt: string;
+            category: components["schemas"]["PublicName"] | null;
+            author: components["schemas"]["PublicName"] | null;
+            cover: components["schemas"]["Cover"] | null;
+            /** Publishedat */
+            publishedAt: string | null;
+            /** Readingtimeminutes */
+            readingTimeMinutes: number;
+            /** Body */
+            body: (components["schemas"]["Paragraph"] | components["schemas"]["Heading"] | components["schemas"]["Quote"] | components["schemas"]["ListBlock"] | components["schemas"]["PublicImageBlock"])[];
+            /** Metadescription */
+            metaDescription: string;
+            /** Tags */
+            tags: string[];
+            /** Sourcelinks */
+            sourceLinks: components["schemas"]["SourceLink"][];
+            /** Informationcheckedat */
+            informationCheckedAt: string | null;
+            /** Operationalclaims */
+            operationalClaims: boolean;
+            /** Covercaption */
+            coverCaption: string;
+            /** Imagecredit */
+            imageCredit: string;
+            /** Imagesourceurl */
+            imageSourceUrl: string;
+            /** Regionlabel */
+            regionLabel: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+        };
+        /** DraftVersion */
+        DraftVersion: {
+            /** Revision */
+            revision: number;
+            /**
+             * Savedat
+             * Format: date-time
+             */
+            savedAt: string;
+            content: components["schemas"]["WritingFields"];
         };
         /** EditorialReview */
         EditorialReview: {
@@ -1050,6 +1342,41 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** McpKeyDTO */
+        McpKeyDTO: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Hint */
+            hint: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /** Lastusedat */
+            lastUsedAt: string | null;
+            /** Revokedat */
+            revokedAt: string | null;
+        };
+        /** McpKeyInput */
+        McpKeyInput: {
+            /** Name */
+            name: string;
+            /** Expiresindays */
+            expiresInDays: number;
+        };
         /** Media */
         Media: {
             /**
@@ -1104,6 +1431,16 @@ export interface components {
             type: "paragraph";
             /** Children */
             children: (components["schemas"]["TextInline"] | components["schemas"]["LinkInline"])[];
+        };
+        /** PreviewLink */
+        PreviewLink: {
+            /** Url */
+            url: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
         };
         /** PrincipalDTO */
         PrincipalDTO: {
@@ -1291,6 +1628,19 @@ export interface components {
             /** Children */
             children: (components["schemas"]["TextInline"] | components["schemas"]["LinkInline"])[];
         };
+        /** RestoreInput */
+        RestoreInput: {
+            /** Revision */
+            revision: number;
+            /** Fromrevision */
+            fromRevision: number;
+        };
+        /** RestoredDraft */
+        RestoredDraft: {
+            article: components["schemas"]["ArticleDraft"];
+            /** Dropped */
+            dropped: string[];
+        };
         /** ReviewClaim */
         ReviewClaim: {
             /** Quote */
@@ -1471,6 +1821,78 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** WritingFields */
+        WritingFields: {
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
+            /** Body */
+            body?: (components["schemas"]["Paragraph"] | components["schemas"]["Heading"] | components["schemas"]["Quote"] | components["schemas"]["ListBlock"] | components["schemas"]["ImageBlock"])[];
+            /**
+             * Excerpt
+             * @default
+             */
+            excerpt: string;
+            /**
+             * Metadescription
+             * @default
+             */
+            metaDescription: string;
+            /** Tags */
+            tags?: string[];
+            /** Categorydocumentid */
+            categoryDocumentId?: string | null;
+            /** Authordocumentid */
+            authorDocumentId?: string | null;
+            /** Covermediadocumentid */
+            coverMediaDocumentId?: string | null;
+            /**
+             * Coveralt
+             * @default
+             */
+            coverAlt: string;
+            /**
+             * Covercaption
+             * @default
+             */
+            coverCaption: string;
+            /**
+             * Imagecredit
+             * @default
+             */
+            imageCredit: string;
+            /**
+             * Imagesourceurl
+             * @default
+             */
+            imageSourceUrl: string;
+            /** Sourcelinks */
+            sourceLinks?: components["schemas"]["SourceLink"][];
+            /** Informationcheckedat */
+            informationCheckedAt?: string | null;
+            /**
+             * Operationalclaims
+             * @default false
+             */
+            operationalClaims: boolean;
+            /**
+             * Regionlabel
+             * @default
+             */
+            regionLabel: string;
+            /**
+             * Featured
+             * @default false
+             */
+            featured: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -1626,6 +2048,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_preview_api_public_preview_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-preview-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_DraftPreview_"];
                 };
             };
             /** @description Validation Error */
@@ -1928,6 +2381,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    article_history_api_admin_articles__article_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_list_DraftEventDTO__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    article_version_api_admin_articles__article_id__versions__revision__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_DraftVersion_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_article_api_admin_articles__article_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_RestoredDraft_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_article_api_admin_articles__article_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_PreviewLink_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_api_admin_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_list_DraftEventDTO__"];
                 };
             };
         };
@@ -2462,6 +3064,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApplyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_keys_api_admin_mcp_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_list_McpKeyDTO__"];
+                };
+            };
+        };
+    };
+    create_key_api_admin_mcp_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpKeyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_CreatedMcpKey_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_key_api_admin_mcp_keys__key_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_McpKeyDTO_"];
                 };
             };
             /** @description Validation Error */

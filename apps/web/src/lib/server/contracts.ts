@@ -20,6 +20,12 @@ export type PublicArticleDetail = PublicArticleCard & {
   informationCheckedAt: string | null; coverCaption: string; imageCredit: string;
   imageSourceUrl: string; regionLabel: string; updatedAt: string;
 };
+/** What the article layout shows: a published article, or a draft in which some parts can still be missing. */
+export type ArticleContent = Omit<PublicArticleDetail, 'documentId' | 'slug' | 'featured' | 'category' | 'author' | 'cover' | 'publishedAt'> & {
+  category: PublicArticleCard['category'] | null; author: PublicArticleCard['author'] | null;
+  cover: Cover | null; publishedAt: string | null; operationalClaims?: boolean;
+};
+export type DraftPreview = ArticleContent & { revision: number; expiresAt: string };
 export type ArticleList = { data: PublicArticleCard[]; meta: { page: number; pageSize: number; pageCount: number; total: number } };
 // `linkedTags` and `articleCount` are optional because the site is deployed before the API: it must also
 // work with an API that does not send them yet.

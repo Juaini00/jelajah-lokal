@@ -160,7 +160,7 @@ The API exposes a Streamable HTTP MCP server at `/mcp/`. An agent can work on dr
 | `apply_metadata` | Apply selected suggested fields to the draft — never to the live version |
 | `read_usage` | Read today's AI quota |
 
-There are no publish, unpublish, delete, SQL, file or environment tools. Publishing stays a human action in the editor. Every request, including `initialize`, needs the `X-MCP-API-Key` header (constant-time compared); without it the server answers `401`. The key maps to one fixed server-side principal, so callers cannot pick their own role.
+There are no publish, unpublish, delete, SQL, file or environment tools. Publishing stays a human action in the editor. Every request, including `initialize`, needs the `X-MCP-API-Key` header (constant-time compared); without it the server answers `401`. Create one key per agent in the editor under "Kunci agen" (admin only). It is shown once, expires, and can be revoked. The key decides the identity, so callers cannot pick their own role. The `MCP_API_KEY` that `pnpm local:setup` writes to `.env` is an older shared key that also works.
 
 Point an MCP client at your own deployment, for example in Claude Code's `.mcp.json`:
 
@@ -178,7 +178,7 @@ Point an MCP client at your own deployment, for example in Claude Code's `.mcp.j
 
 The server answers 421 when the host it is called by is not in `MCP_ALLOWED_HOSTS`; the default lists port 8000 only.
 
-The live instance's key is not public; run your own backend and set `MCP_API_KEY` in `.env`.
+The live instance gives out no keys; run your own backend.
 
 ### Reader MCP
 
@@ -194,4 +194,4 @@ Tools: `search_guides` (query of 2–80 characters) and `read_guide` (slug). The
 
 - Never commit `.env`, print credential values, or paste secrets into logs, issues, or screenshots.
 - `API_CONTENT_TOKEN` authorizes only published-only public reads; it cannot authenticate any private route.
-- `MCP_API_KEY` grants one shared admin-equivalent service principal — all MCP clients using it share identity and editorial-request ownership; rotate deliberately and restrict distribution.
+- An agent key can read and change the metadata of every draft. Give each agent its own and revoke it when the agent is no longer used. All clients of the older `MCP_API_KEY` share one identity.

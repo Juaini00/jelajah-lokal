@@ -1,0 +1,37 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import ArticleView from '../../components/ArticleView.astro';
+import ErrorState from '../../components/ErrorState.astro';
+import { contentApi, ContentError } from '../../lib/server/api';
+import type { DraftPreview } from '../../lib/server/contracts';
+
+const { token = '' } = Astro.params;
+let draft: DraftPreview | undefined;
+let status: 200 | 404 | 503 = 404;
+
+if (/^[A-Za-z0-9_-]{40,120}$/.test(token)) {
+  try {
+    draft = (await contentApi().preview(token)).data;
+    status = 200;
+  } catch (error) {
+    status = error instanceof ContentError && error.status === 404 ? 404 : 503;
+  }
+}
+if (status !== 200) Astro.response.status = status;
+const time = (value: string) => `${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(value))} WIB`;
+---
+{/* The address opens a draft: it stays out of the canonical link and the share data. */}
+<SiteLayout title="Pratinjau draft — Jelajah Lokal" description="Pratinjau draft yang belum terbit." path="/pratinjau" noindex>
+  {draft ? <>
+    <aside class="preview-note" aria-label="Pratinjau">
+      <strong>Pratinjau draft r{draft.revision}</strong>
+      <span>Hanya orang dengan tautan ini yang bisa membukanya. Disimpan {time(draft.updatedAt)}, tautan berlaku sampai {time(draft.expiresAt)}.</span>
+    </aside>
+    <ArticleView article={draft} />
+  </> : status === 503 ? <ErrorState status={503} /> : <section class="err" aria-labelledby="error-title">
+    <span class="eyebrow">404 · Tautan tidak berlaku</span>
+    <h1 id="error-title">Pratinjau ini tidak bisa dibuka.</h1>
+    <p>Tautan pratinjau hanya berlaku satu jam. Minta tautan baru kepada penulisnya, atau buat lagi dari editor.</p>
+    <div class="actions"><a class="button" href="/panduan">Ke Panduan</a></div>
+  </section>}
+</SiteLayout>

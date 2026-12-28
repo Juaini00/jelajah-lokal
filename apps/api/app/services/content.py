@@ -29,11 +29,13 @@ from app.schemas import (
     PublicSitemapList,
     PublicTag,
     PublicTagList,
+    RestoredDraft,
     SitemapEntry,
+    WritingFields,
     body_text,
     meaningful_words,
 )
-from app.services import search_index
+from app.services import history, search_index
 
 TITLE_MIN, TITLE_MAX = 10, 120
 EXCERPT_MIN = 50
@@ -94,8 +96,12 @@ async def sync_media_references(db: AsyncSession, *, article_id: UUID | None, sn
         db.add(MediaReference(media_id=media_id, article_id=article_id, snapshot_id=snapshot_id))
 
 
-async def load_owned_article(db: AsyncSession, principal: Principal, article_id: UUID) -> Article:
-    article = (await db.execute(select(Article).where(Article.id == article_id))).scalar_one_or_none()
+async def load_owned_article(db: AsyncSession, principal: Principal, article_id: UUID, *, lock: bool = False) -> Article:
+    """`lock` before any change: two saves based on the same revision would otherwise both pass the revision check."""
+    stmt = select(Article).where(Article.id == article_id)
+    if lock:
+        stmt = stmt.with_for_update(key_share=True).execution_options(populate_existing=True)
+    article = (await db.execute(stmt)).scalar_one_or_none()
     if article is None:
         raise AppError('ARTICLE_NOT_FOUND')
     if principal.role == 'editor' and article.owner_id != principal.id:
@@ -140,38 +146,80 @@ async def create_draft(db: AsyncSession, principal: Principal, payload: ArticleC
     media_ids = collect_media_ids(payload.coverMediaDocumentId, draft_data['body'])
     if media_ids:
         await sync_media_references(db, article_id=article.id, snapshot_id=None, media_ids=media_ids)
+    await history.record(db, article, principal, 'created')
     return draft_dto(article, None)
 
 
 async def update_draft(db: AsyncSession, principal: Principal, article_id: UUID, payload: ArticlePatch) -> ArticleDraft:
-    article = await load_owned_article(db, principal, article_id)
+    article = await load_owned_article(db, principal, article_id, lock=True)
     if article.revision != payload.revision:
         raise AppError('ARTICLE_CHANGED')
     snapshot = await get_snapshot(db, article)
     if snapshot is not None and payload.slug and payload.slug != snapshot.slug:
         raise AppError('PUBLISHED_SLUG_IMMUTABLE', fields=[{'field': 'slug', 'message': 'Slug artikel yang pernah terbit tidak dapat diubah.'}])
-    draft_data = payload.model_dump(mode='json', exclude={'revision'})
-    article.slug = draft_data['slug'] or None
-    article.draft = draft_data
-    article.category_id = payload.categoryDocumentId
-    article.author_id = payload.authorDocumentId
-    article.cover_media_id = payload.coverMediaDocumentId
-    article.revision += 1
-    article.updated_at = now()
-    media_ids = collect_media_ids(payload.coverMediaDocumentId, draft_data['body'])
-    await sync_media_references(db, article_id=article.id, snapshot_id=None, media_ids=media_ids)
-    await db.flush()
+    before, before_at = article.draft, article.updated_at
+    await _replace_draft(db, article, payload)
+    # article.draft is replaced, never changed in place, so the old one is still intact here.
+    await history.record(db, article, principal, 'saved', before=before, before_at=before_at, autosave=payload.autosave)
     return draft_dto(article, snapshot)
 
 
+async def _replace_draft(db: AsyncSession, article: Article, values: WritingFields) -> None:
+    draft_data = values.model_dump(mode='json', include=set(WritingFields.model_fields))
+    article.slug = draft_data['slug'] or None
+    article.draft = draft_data
+    article.category_id = values.categoryDocumentId
+    article.author_id = values.authorDocumentId
+    article.cover_media_id = values.coverMediaDocumentId
+    article.revision += 1
+    article.updated_at = now()
+    media_ids = collect_media_ids(values.coverMediaDocumentId, draft_data['body'])
+    await sync_media_references(db, article_id=article.id, snapshot_id=None, media_ids=media_ids)
+    await db.flush()
+
+
+async def restore_draft(db: AsyncSession, principal: Principal, article_id: UUID, revision: int, from_revision: int) -> RestoredDraft:
+    """An old version becomes the newest draft. The published version is not touched."""
+    article = await load_owned_article(db, principal, article_id, lock=True)
+    if article.revision != revision:
+        raise AppError('ARTICLE_CHANGED')
+    values = (await history.version(db, article_id, from_revision)).content
+    # The address belongs to the article, not to its text: a live one cannot change and an old one may be taken by now.
+    values.slug = article.slug or ''
+    dropped = await _drop_missing_references(db, values)
+    before, before_at = article.draft, article.updated_at
+    await _replace_draft(db, article, values)
+    await history.record(db, article, principal, 'restored', before=before, before_at=before_at, restored_from=from_revision)
+    return RestoredDraft(article=draft_dto(article, await get_snapshot(db, article)), dropped=dropped)
+
+
+async def _drop_missing_references(db: AsyncSession, values: WritingFields) -> list[str]:
+    """Only the current draft and the published version protect a photo, category or author from being deleted."""
+    dropped = []
+    for field, model in (('categoryDocumentId', CategoryRecord), ('authorDocumentId', AuthorRecord), ('coverMediaDocumentId', MediaRecord)):
+        value = getattr(values, field)
+        if value and await db.scalar(select(model.id).where(model.id == value)) is None:
+            setattr(values, field, None)
+            dropped.append(field)
+    images = {block.mediaDocumentId for block in values.body if block.type == 'image'}
+    if images:
+        missing = images - set((await db.execute(select(MediaRecord.id).where(MediaRecord.id.in_(images)))).scalars())
+        if missing:
+            values.body = [block for block in values.body if block.type != 'image' or block.mediaDocumentId not in missing]
+            dropped.append('body')
+    return dropped
+
+
 async def delete_draft(db: AsyncSession, principal: Principal, article_id: UUID) -> None:
-    article = await load_owned_article(db, principal, article_id)
+    article = await load_owned_article(db, principal, article_id, lock=True)
     if article.published_snapshot_id is not None:
         raise AppError('ARTICLE_PUBLISHED')
     # Snapshots left behind by earlier unpublishes would block the delete (RESTRICT FK).
     await db.execute(sa_delete(PublishedSnapshot).where(PublishedSnapshot.article_id == article.id))
+    await history.forget_versions(db, article.id)
+    await history.record(db, article, principal, 'deleted')
     await db.delete(article)
-    # Flush inside the request: the session commits after the response is sent, so a late failure would report success.
+    # Flush inside the request: a refused delete is then answered as such.
     await db.flush()
 
 
@@ -197,7 +245,7 @@ def publish_issues(draft: dict, category_id, author_id, cover_media_id) -> list[
 
 
 async def publish(db: AsyncSession, principal: Principal, article_id: UUID, revision: int) -> ArticleDraft:
-    article = await load_owned_article(db, principal, article_id)
+    article = await load_owned_article(db, principal, article_id, lock=True)
     if article.revision != revision:
         raise AppError('ARTICLE_CHANGED')
     issues = publish_issues(article.draft, article.category_id, article.author_id, article.cover_media_id)
@@ -206,7 +254,7 @@ async def publish(db: AsyncSession, principal: Principal, article_id: UUID, revi
     data = dict(article.draft)
     moment = now()
     data['updatedAt'] = moment.isoformat()
-    data['readingTimeMinutes'] = _reading_time(data['body'])
+    data['readingTimeMinutes'] = reading_time(data['body'])
     old_snapshot = await get_snapshot(db, article)
     if article.first_published_at is None:
         # Published before the column existed (or by the previous release): the live snapshot has the oldest known date.
@@ -232,11 +280,12 @@ async def publish(db: AsyncSession, principal: Principal, article_id: UUID, revi
     if old_snapshot is not None:
         # Takes the old search sections with it (cascade), as unpublish does.
         await db.delete(old_snapshot)
+    await history.record(db, article, principal, 'published')
     return draft_dto(article, snapshot)
 
 
 async def unpublish(db: AsyncSession, principal: Principal, article_id: UUID, revision: int) -> ArticleDraft:
-    article = await load_owned_article(db, principal, article_id)
+    article = await load_owned_article(db, principal, article_id, lock=True)
     if article.revision != revision:
         raise AppError('ARTICLE_CHANGED')
     old_snapshot_id = article.published_snapshot_id
@@ -246,6 +295,7 @@ async def unpublish(db: AsyncSession, principal: Principal, article_id: UUID, re
     if old_snapshot_id:
         # Unpublished snapshots are dead data; their media references and search sections cascade with them.
         await db.execute(sa_delete(PublishedSnapshot).where(PublishedSnapshot.id == old_snapshot_id))
+        await history.record(db, article, principal, 'unpublished')
     return draft_dto(article, None)
 
 
@@ -325,7 +375,7 @@ async def delete_author(db: AsyncSession, author_id: UUID) -> None:
 # Public reads
 
 
-def _reading_time(body: list[dict]) -> int:
+def reading_time(body: list[dict]) -> int:
     words = meaningful_words(body_text(body))
     return max(1, math.ceil(words / 200))
 
@@ -424,9 +474,26 @@ def _card(article_id: UUID, slug: str, published_at: datetime, data: dict, categ
         author=PublicName(name=author.data['name'], slug=author.slug),
         cover=Cover(url=media.data['url'], alt=data['coverAlt'], width=media.data['width'], height=media.data['height']),
         publishedAt=published_at,
-        readingTimeMinutes=data.get('readingTimeMinutes') or _reading_time(data['body']),
+        readingTimeMinutes=data.get('readingTimeMinutes') or reading_time(data['body']),
         featured=bool(data['featured']),
     )
+
+
+async def public_body(db: AsyncSession, blocks: list[dict]) -> list[dict]:
+    """The body as the reader site gets it: every image block with its photo."""
+    media_ids = collect_media_ids(None, blocks)
+    media_map: dict[UUID, MediaRecord] = {}
+    if media_ids:
+        media_map = {m.id: m for m in (await db.execute(select(MediaRecord).where(MediaRecord.id.in_(media_ids)))).scalars()}
+    body = []
+    for block in blocks:
+        if block.get('type') == 'image':
+            m = media_map.get(UUID(str(block['mediaDocumentId'])))
+            cover = Cover(url=m.data['url'], alt=block['alt'], width=m.data['width'], height=m.data['height']) if m else Cover(url='', alt=block['alt'], width=0, height=0)
+            body.append({**block, 'media': cover.model_dump()})
+        else:
+            body.append(block)
+    return body
 
 
 async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDetail:
@@ -436,18 +503,7 @@ async def public_article_detail(db: AsyncSession, slug: str) -> PublicArticleDet
         raise AppError('ARTICLE_NOT_FOUND')
     article_id, published_at, snapshot, category, author, cover_media = row
     data = snapshot.data
-    media_ids = {UUID(str(b['mediaDocumentId'])) for b in data['body'] if b.get('type') == 'image'}
-    media_map: dict[UUID, MediaRecord] = {}
-    if media_ids:
-        media_map = {m.id: m for m in (await db.execute(select(MediaRecord).where(MediaRecord.id.in_(media_ids)))).scalars()}
-    body = []
-    for block in data['body']:
-        if block.get('type') == 'image':
-            m = media_map.get(UUID(str(block['mediaDocumentId'])))
-            cover = Cover(url=m.data['url'], alt=block['alt'], width=m.data['width'], height=m.data['height']) if m else Cover(url='', alt=block['alt'], width=0, height=0)
-            body.append({**block, 'media': cover.model_dump()})
-        else:
-            body.append(block)
+    body = await public_body(db, data['body'])
     card = _card(article_id, snapshot.slug, published_at, data, category, author, cover_media)
     return PublicArticleDetail(
         **card.model_dump(),

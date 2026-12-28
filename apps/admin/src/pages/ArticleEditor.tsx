@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type TextareaHTMLAttributes } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CalendarCheck, Check, ChevronRight, Circle, CircleCheck, EyeOff, GitMerge, Lock, MoreHorizontal, Plus, RotateCcw, Save, Send, Sparkles, Trash2, TriangleAlert, Wand2, X } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, Check, ChevronRight, Circle, CircleCheck, Copy, ExternalLink, Eye, EyeOff, GitMerge, History, Lock, MoreHorizontal, Plus, RotateCcw, Save, Send, Sparkles, Trash2, TriangleAlert, Wand2, X } from 'lucide-react'
 import { AiPanel, type AiControls } from '../editor/AiPanel'
 import { BodyEditor, type BodyEditorHandle } from '../editor/BodyEditor'
 import { api, isApiError, type FieldIssue } from '../lib/api'
 import { formatDate, timeAgo } from '../lib/format'
 import { dropArticle, storeArticle, useArticle, useAuthors, useCategories } from '../lib/queries'
 import { Link, navigate, useLeaveGuard } from '../lib/router'
-import { changedKeys, pickWriting, writingKeys, type Article, type Media, type Writing, type WritingKey } from '../lib/types'
+import { changedKeys, pickWriting, writingKeys, type Article, type Media, type PreviewLink, type Writing, type WritingKey } from '../lib/types'
 import { LIMITS, fieldId, fieldLabels, focusField, labelFor, publishChecklist, saveIssues, slugify, tagIssue, type CheckItem } from '../lib/validation'
 import { confirm, Dialog, toast } from '../ui/feedback'
 import { ErrorBanner, Field, RequiredBadge, Skeleton, Spinner, Switch, TagInput } from '../ui/controls'
@@ -42,6 +42,11 @@ function merge(base: Writing, mine: Writing, latest: Writing): Writing {
   return Object.fromEntries(writingKeys.map(key => [key, mineChanged.has(key) ? mine[key] : latest[key]])) as Writing
 }
 
+/** Save on its own after a pause in typing, and at least this often while typing goes on. */
+const AUTOSAVE_IDLE = 5_000
+const AUTOSAVE_MAX = 30_000
+const AUTOSAVE_RETRY = 30_000
+
 type Busy = null | 'save' | 'publish' | 'unpublish' | 'delete'
 
 function ArticleEditor({ server }: { server: Article }) {
@@ -66,6 +71,10 @@ function ArticleEditor({ server }: { server: Article }) {
   })
   const [autoSlug, setAutoSlug] = useState(() => !server.slug && !server.publishedAt)
   const [menuOpen, setMenuOpen] = useState(false)
+  // A question is open about the draft as it is now, so nothing may change it in the background.
+  const [asking, setAsking] = useState(false)
+  const [autosaveFailed, setAutosaveFailed] = useState<Writing | null>(null)
+  const [preview, setPreview] = useState<PreviewLink | null>(null)
 
   const saved = useMemo(() => pickWriting(baseline), [baseline])
   const changed = useMemo(() => changedKeys(draft, saved), [draft, saved])
@@ -131,6 +140,48 @@ function ArticleEditor({ server }: { server: Article }) {
     if (isApiError(failure) && failure.fields.length) focusField(failure.fields[0].field)
   }
 
+  const ask: typeof confirm = async request => {
+    setAsking(true)
+    try { return await confirm(request) } finally { setAsking(false) }
+  }
+
+  /** Saves a draft that passes validation, without a toast. A newer version on the server wins: it is offered for merging. */
+  async function autosave() {
+    const sent = draft
+    setBusy('save')
+    try {
+      const { data } = await api.patch<{ data: Article }>(`/articles/${id}`, { revision: baseline.revision, autosave: true, ...sent })
+      storeArticle(client, data)
+      // Keep the text as typed: the server trims it, and a space at the end is often the middle of a sentence.
+      setBaseline({ ...data, ...sent })
+      setAutosaveFailed(null)
+    } catch (failure) {
+      setAutosaveFailed(sent)
+      if (isApiError(failure, 'ARTICLE_CHANGED')) {
+        try { setRemote((await api.get<{ data: Article }>(`/articles/${id}`)).data) } catch { /* the next save reports the conflict */ }
+      }
+    } finally { setBusy(null) }
+  }
+  const autosaveRef = useRef(autosave)
+  useLayoutEffect(() => { autosaveRef.current = autosave })
+
+  const unsavedSince = useRef(0)
+  const mayAutosave = dirty && !busy && !asking && !localIssues.length && !conflict && !remote && !recovery && autosaveFailed !== draft
+  useEffect(() => {
+    if (!dirty) { unsavedSince.current = 0; return }
+    unsavedSince.current ||= Date.now()
+    if (!mayAutosave) return
+    const wait = autosaveFailed ? AUTOSAVE_IDLE : Math.max(0, Math.min(AUTOSAVE_IDLE, unsavedSince.current + AUTOSAVE_MAX - Date.now()))
+    const timer = window.setTimeout(() => void autosaveRef.current(), wait)
+    return () => window.clearTimeout(timer)
+  }, [dirty, draft, mayAutosave, autosaveFailed])
+  // Try the same text again later, for example when the connection is back.
+  useEffect(() => {
+    if (!autosaveFailed) return
+    const timer = window.setTimeout(() => setAutosaveFailed(null), AUTOSAVE_RETRY)
+    return () => window.clearTimeout(timer)
+  }, [autosaveFailed])
+
   async function save(): Promise<Article | null> {
     if (localIssues.length) { report(localIssues, `${localIssues.length} isian perlu diperbaiki sebelum menyimpan`); return null }
     const sent = draft
@@ -141,7 +192,7 @@ function ArticleEditor({ server }: { server: Article }) {
       setBaseline(data)
       // Keep anything typed while the request was in flight.
       setDraft(current => (current === sent ? pickWriting(data) : current))
-      setServerIssues([]); setRecovery(null)
+      setServerIssues([]); setRecovery(null); setAutosaveFailed(null)
       return data
     } catch (failure) {
       await handleFailure(failure)
@@ -150,7 +201,7 @@ function ArticleEditor({ server }: { server: Article }) {
   }
 
   async function saveWithToast() {
-    if (!dirty) return
+    if (!dirty || busy) return
     if (await save()) toast.success('Draft tersimpan', published ? 'Versi publik belum berubah sampai Anda menerbitkan.' : undefined)
   }
 
@@ -158,7 +209,7 @@ function ArticleEditor({ server }: { server: Article }) {
     setPublishAttempted(true)
     if (missing.length) { report(missing.map(m => ({ field: m.field, message: m.message })), `${missing.length} syarat terbit belum terpenuhi`); return }
     if (localIssues.length) { report(localIssues, 'Perbaiki isian sebelum menerbitkan'); return }
-    const go = await confirm({
+    const go = await ask({
       title: published ? 'Terbitkan perubahan terbaru?' : 'Terbitkan artikel ini?',
       message: <>{dirty && <p>Perubahan Anda akan disimpan terlebih dahulu.</p>}<p>{published ? 'Versi publik akan diganti dengan draft ini.' : 'Artikel akan langsung tampil di situs publik dan sitemap.'}</p></>,
       confirmLabel: dirty ? 'Simpan & terbitkan' : 'Terbitkan',
@@ -177,7 +228,7 @@ function ArticleEditor({ server }: { server: Article }) {
 
   async function unpublish() {
     setMenuOpen(false)
-    if (!await confirm({ title: 'Tarik artikel dari publik?', message: 'Artikel hilang dari situs publik dan sitemap. Draft tetap tersimpan dan bisa diterbitkan lagi.', confirmLabel: 'Tarik dari publik', tone: 'danger' })) return
+    if (!await ask({ title: 'Tarik artikel dari publik?', message: 'Artikel hilang dari situs publik dan sitemap. Draft tetap tersimpan dan bisa diterbitkan lagi.', confirmLabel: 'Tarik dari publik', tone: 'danger' })) return
     setBusy('unpublish'); setError(null)
     try {
       const { data } = await api.post<{ data: Article }>(`/articles/${id}/unpublish`, { revision: baseline.revision })
@@ -188,7 +239,7 @@ function ArticleEditor({ server }: { server: Article }) {
 
   async function remove() {
     setMenuOpen(false)
-    if (!await confirm({ title: 'Hapus draft ini secara permanen?', message: `"${draft.title || 'Draft tanpa judul'}" beserta semua isinya akan dihapus. Tindakan ini tidak dapat dibatalkan.`, confirmLabel: 'Hapus permanen', tone: 'danger' })) return
+    if (!await ask({ title: 'Hapus draft ini secara permanen?', message: `"${draft.title || 'Draft tanpa judul'}" beserta semua isi dan riwayat versinya akan dihapus. Tindakan ini tidak dapat dibatalkan.`, confirmLabel: 'Hapus permanen', tone: 'danger' })) return
     setBusy('delete'); setError(null)
     try {
       await api.delete(`/articles/${id}`)
@@ -197,6 +248,15 @@ function ArticleEditor({ server }: { server: Article }) {
       toast.success('Draft dihapus')
       void navigate('/articles', { force: true })
     } catch (failure) { await handleFailure(failure); setBusy(null) }
+  }
+
+  async function openPreview() {
+    setMenuOpen(false)
+    if (!await ensureSaved()) return
+    try { setPreview((await api.post<{ data: PreviewLink }>(`/articles/${id}/preview`)).data) } catch (failure) { setError(failure) }
+  }
+  async function copyPreview() {
+    try { await navigator.clipboard.writeText(preview!.url); toast.success('Tautan pratinjau disalin') } catch { toast.error('Tidak dapat menyalin', 'Pilih teksnya lalu salin sendiri.') }
   }
 
   /* Inline AI: generation reads the saved draft, so pending edits are saved first. */
@@ -258,7 +318,7 @@ function ArticleEditor({ server }: { server: Article }) {
 
   const conflictSource = conflict ?? remote
   const status = !published ? { label: 'Draft', tone: 'neutral' } : liveIsCurrent ? { label: 'Terbit', tone: 'success' } : { label: 'Terbit · ada perubahan', tone: 'warning' }
-  const saveState = busy === 'save' ? <><Spinner size={14} />Menyimpan…</> : dirty ? <><span className="dot dot-warning" />Belum disimpan</> : <><Check size={14} />Tersimpan {timeAgo(baseline.updatedAt, now)}</>
+  const saveState = busy === 'save' ? <><Spinner size={14} />Menyimpan…</> : dirty ? <><span className="dot dot-warning" />{autosaveFailed ? 'Gagal menyimpan otomatis' : 'Belum disimpan'}</> : <><Check size={14} />Tersimpan {timeAgo(baseline.updatedAt, now)}</>
   const busyAny = busy !== null
 
   return <div className="page page-editor">
@@ -273,6 +333,7 @@ function ArticleEditor({ server }: { server: Article }) {
       <span className="save-state" role="status" aria-live="polite">{saveState}</span>
       <div className="topbar-actions">
         <button type="button" className="btn btn-ghost hide-sm ai-trigger" onClick={showAi}><Sparkles size={16} />Asisten AI</button>
+        <button type="button" className="btn btn-ghost hide-sm" onClick={() => void openPreview()} disabled={busyAny}><Eye size={16} />Pratinjau</button>
         <button type="button" className="btn btn-secondary" onClick={() => void saveWithToast()} disabled={busyAny || !dirty} title="Simpan draft (⌘/Ctrl+S)"><Save size={16} />Simpan</button>
         <button type="button" className="btn btn-primary" onClick={() => void publish()} disabled={busyAny || (liveIsCurrent && !dirty)}>
           {busy === 'publish' ? <Spinner /> : <Send size={16} />}
@@ -285,10 +346,12 @@ function ArticleEditor({ server }: { server: Article }) {
             <div className="menu-scrim" onClick={() => setMenuOpen(false)} />
             <div className="menu-list" role="menu">
               <button type="button" role="menuitem" className="show-sm" onClick={() => { setMenuOpen(false); showAi() }}><Sparkles size={16} />Asisten AI</button>
-              {dirty && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void confirm({ title: 'Buang semua perubahan?', message: 'Isian kembali ke versi tersimpan terakhir.', confirmLabel: 'Buang perubahan', tone: 'danger' }).then(ok => { if (ok) adopt(baseline) }) }}><RotateCcw size={16} />Buang perubahan</button>}
+              <button type="button" role="menuitem" className="show-sm" onClick={() => void openPreview()} disabled={busyAny}><Eye size={16} />Pratinjau</button>
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void navigate(`/articles/${id}/history`) }}><History size={16} />Riwayat versi</button>
+              {dirty && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void ask({ title: 'Buang semua perubahan?', message: 'Isian kembali ke versi tersimpan terakhir.', confirmLabel: 'Buang perubahan', tone: 'danger' }).then(ok => { if (ok) adopt(baseline) }) }}><RotateCcw size={16} />Buang perubahan</button>}
               {published
-                ? <button type="button" role="menuitem" className="danger" onClick={() => void unpublish()} disabled={dirty}><EyeOff size={16} />Tarik dari publik{dirty ? ' (simpan dulu)' : ''}</button>
-                : <button type="button" role="menuitem" className="danger" onClick={() => void remove()}><Trash2 size={16} />Hapus draft</button>}
+                ? <button type="button" role="menuitem" className="danger" onClick={() => void unpublish()} disabled={dirty || busyAny}><EyeOff size={16} />Tarik dari publik{dirty ? ' (simpan dulu)' : ''}</button>
+                : <button type="button" role="menuitem" className="danger" onClick={() => void remove()} disabled={busyAny}><Trash2 size={16} />Hapus draft</button>}
             </div>
           </>}
         </div>
@@ -384,7 +447,7 @@ function ArticleEditor({ server }: { server: Article }) {
 
       <aside className="editor-side">
         <Readiness items={checklist} published={liveIsCurrent && !dirty} onAiFill={() => aiControls.current?.suggest()} />
-        <AiPanel controls={aiControls} article={baseline} draft={draft} dirty={dirty} ensureSaved={ensureSaved}
+        <AiPanel controls={aiControls} article={baseline} draft={draft} dirty={dirty} saving={busyAny} ensureSaved={ensureSaved}
           onApplied={onAiApplied} onInsert={onAiInsert} onHighlight={quote => bodyHandle.current?.highlight(quote) ?? false} onMarkOperational={markOperational} />
 
         <section className="card">
@@ -428,7 +491,7 @@ function ArticleEditor({ server }: { server: Article }) {
         </section>
 
         <section className="card status-card">
-          <header className="card-header"><h2>Riwayat</h2></header>
+          <header className="card-header"><h2>Riwayat</h2><Link to={`/articles/${id}/history`} className="btn btn-sm btn-ghost"><History size={14} />Lihat semua versi</Link></header>
           <dl>
             <dt>Draft</dt><dd>r{baseline.revision} · {formatDate(baseline.updatedAt)}</dd>
             <dt>Versi publik</dt><dd>{published ? `r${baseline.publishedRevision} · ${formatDate(baseline.publishedAt)}` : 'Belum pernah terbit'}</dd>
@@ -438,6 +501,18 @@ function ArticleEditor({ server }: { server: Article }) {
         </section>
       </aside>
     </div>
+
+    <Dialog open={!!preview} onClose={() => setPreview(null)} size="md" title="Pratinjau draft"
+      description="Tampilan draft tersimpan di situs publik. Siapa pun yang punya tautan ini bisa membukanya."
+      footer={preview && <a className="btn btn-primary" href={preview.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Buka pratinjau</a>}>
+      {preview && <>
+        <div className="input-group">
+          <input readOnly value={preview.url} aria-label="Tautan pratinjau" onFocus={event => event.target.select()} />
+          <button type="button" className="btn btn-sm btn-soft" onClick={() => void copyPreview()}><Copy size={14} />Salin</button>
+        </div>
+        <p className="field-hint">Berlaku sampai {formatDate(preview.expiresAt)}. Perubahan yang disimpan sebelum itu ikut terlihat.</p>
+      </>}
+    </Dialog>
 
     <Dialog open={!!conflict} onClose={() => setConflict(null)} size="md" title="Artikel diubah di tempat lain"
       description={conflictSource && `Versi server sekarang r${conflictSource.revision} (${timeAgo(conflictSource.updatedAt, now)}). Tidak ada yang ditimpa.`}

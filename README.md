@@ -55,12 +55,12 @@ Every step by hand: [docs/development.md](docs/development.md).
 
 ## Tests
 
-| What | Command | Size on 27 December 2026 |
+| What | Command | Size on 28 December 2026 |
 |---|---|---|
-| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 116 tests |
-| API from the outside (Bruno) | `pnpm api:acceptance` ([setup](docs/development.md#api-acceptance-tests-bruno)) | 151 tests in 90 requests |
-| Functions of the reader site and the editor (Vitest) | `pnpm test` | 119 tests |
-| Reading, editing and publishing in a browser, with axe (Playwright) | `pnpm test:e2e` ([setup](tests/README.md#browser-tests)) | 14 tests |
+| Backend, on a real PostgreSQL | `uv run --directory apps/api pytest` | 130 tests |
+| API from the outside (Bruno) | `pnpm api:acceptance` ([setup](docs/development.md#api-acceptance-tests-bruno)) | 169 tests in 103 requests |
+| Functions of the reader site and the editor (Vitest) | `pnpm test` | 130 tests |
+| Reading, editing and publishing in a browser, with axe (Playwright) | `pnpm test:e2e` ([setup](tests/README.md#browser-tests)) | 17 tests |
 | Editorial AI, by hand with real Gemini | [evals/editorial](evals/editorial/README.md) | 8 cases, not run yet |
 | Types and style | `pnpm check`, `pnpm lint`, `ruff check` | |
 
@@ -70,9 +70,8 @@ CI runs all but the AI evaluation, with a fake Gemini client, so no provider key
 
 - The first visit after a long quiet period waits about 2 seconds for the backend to wake up.
 - There are few articles, and most are short. The first ones are illustrative, not visit reports.
-- The editor has no draft preview, revision history or autosave.
 - Search by meaning is built but not yet tested with the real Gemini service, so it is off.
-- All editorial MCP clients share one key and one identity.
+- A preview link of a draft works for one hour and cannot be withdrawn earlier.
 
 ## More
 

@@ -33,6 +33,7 @@ export default defineConfig({
         DATABASE_URL: process.env.E2E_DATABASE_URL ?? '',
         API_PORT: new URL(urls.api).port,
         API_CONTENT_TOKEN: token,
+        SITE_URL: urls.site,
         ADMIN_SESSION_SECRET: 'e2e-session-secret-not-for-production',
         ADMIN_COOKIE_SECURE: 'false',
         ADMIN_ALLOWED_ORIGINS: JSON.stringify([urls.api]),

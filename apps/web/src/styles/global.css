@@ -278,6 +278,8 @@ main:focus { outline: none; }
 .src-v .url { display: block; margin-top: 4px; font-size: 12.5px; color: #626C64; word-break: break-all; }
 .src-v ul { padding-left: 18px; }
 .caution { margin-top: 26px; padding: 16px 20px; background: #F0F2EC; border-left: 2px solid #235940; border-radius: 0 4px 4px 0; font-size: 14px; line-height: 1.7; color: #626C64; }
+.preview-note { max-width: 960px; margin: 24px auto 0; padding: 14px 20px; display: grid; gap: 4px; background: #FFF6E0; border: 1px solid #E7D3A1; border-radius: 4px; font-size: 14px; line-height: 1.6; color: #5C4A1C; }
+.preview-note ~ .article .crumb { padding-top: 16px; }
 .caution b { color: #202A25; font-weight: 700; }
 .back { max-width: 960px; margin: 0 auto; padding: 32px 0 0; }
 .back .textlink { gap: 12px; }

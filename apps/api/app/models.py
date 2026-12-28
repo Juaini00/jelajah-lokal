@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Computed, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, cast, type_coerce
+from sqlalchemy import Boolean, CheckConstraint, Computed, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, cast, text, type_coerce
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator, UserDefinedType
@@ -138,6 +138,45 @@ class MediaReference(Base):
     media_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('media.id', ondelete='RESTRICT'), index=True)
     article_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('articles.id', ondelete='CASCADE'), index=True)
     snapshot_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('published_snapshots.id', ondelete='CASCADE'), index=True)
+
+
+class DraftEvent(Base):
+    """What happened to a draft, by whom, and the resulting content when it changed. Doubles as version history and activity log."""
+
+    __tablename__ = 'draft_events'
+    __table_args__ = (
+        CheckConstraint("action IN ('baseline','created','saved','metadata_applied','restored','published','unpublished','deleted')"),
+        Index('draft_events_version', 'article_id', 'revision', unique=True, postgresql_where=text('draft IS NOT NULL')),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
+    # Null once the article is deleted; its versions are deleted then, the log line stays.
+    article_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('articles.id', ondelete='SET NULL'), index=True)
+    article_title: Mapped[str] = mapped_column(String(120))
+    principal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('principals.id', ondelete='RESTRICT'))
+    action: Mapped[str] = mapped_column(String(20))
+    revision: Mapped[int] = mapped_column(Integer)
+    autosave: Mapped[bool] = mapped_column(Boolean, default=False)
+    fields: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    restored_from: Mapped[int | None] = mapped_column(Integer)
+    draft: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    # Differs from created_at only for merged autosaves: the first of them.
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
+class McpKey(Base):
+    """One key of one agent (a service principal). Only the hash is stored; `hint` is the end of the key, to recognise it."""
+
+    __tablename__ = 'mcp_keys'
+    id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
+    principal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('principals.id', ondelete='RESTRICT'), index=True)
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    hint: Mapped[str] = mapped_column(String(4))
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey('principals.id', ondelete='RESTRICT'))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class EditorialRequest(Base):

@@ -1,0 +1,29 @@
+meta {
+  name: POST restore with an old revision changes nothing
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/api/admin/articles/{{editorialArticleId}}/restore
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Origin: {{apiPublicOrigin}}
+  X-CSRF-Token: {{adminCsrfToken}}
+}
+
+body:json {
+  {
+    "revision": {{firstVersion}},
+    "fromRevision": {{firstVersion}}
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.code: eq ARTICLE_CHANGED
+}

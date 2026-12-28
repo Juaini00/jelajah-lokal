@@ -1,0 +1,41 @@
+meta {
+  name: POST restore puts an old version back as a new draft, unpublished
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/api/admin/articles/{{editorialArticleId}}/restore
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Origin: {{apiPublicOrigin}}
+  X-CSRF-Token: {{adminCsrfToken}}
+}
+
+body:json {
+  {
+    "revision": {{editorialArticleRevision}},
+    "fromRevision": {{firstVersion}}
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.article.publishedAt: eq null
+}
+
+script:post-response {
+  bru.setVar("editorialArticleRevision", res.getBody().data.article.revision);
+}
+
+tests {
+  test("the old text has a new revision", function () {
+    const article = res.getBody().data.article;
+    expect(article.excerpt).to.equal(bru.getVar("firstVersionExcerpt"));
+    expect(article.revision).to.be.above(bru.getVar("firstVersion"));
+  });
+}

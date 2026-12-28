@@ -1,0 +1,21 @@
+meta {
+  name: GET preview with a changed token
+  type: http
+  seq: 27
+}
+
+get {
+  url: {{baseUrl}}/api/public/preview
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{apiContentToken}}
+  X-Preview-Token: {{previewToken}}x
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.code: eq PREVIEW_NOT_FOUND
+}

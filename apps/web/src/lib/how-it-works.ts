@@ -184,7 +184,6 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
       missing: [
         'Kunjungan pertama setelah situs lama sepi masih menunggu sekitar 2 detik.',
         'Artikelnya masih sedikit dan kebanyakan pendek.',
-        'Editor belum punya pratinjau draf, riwayat revisi, dan simpan otomatis.',
         'Kecepatan dari Indonesia belum diukur.',
       ],
       nextTitle: 'Berikutnya',
@@ -335,7 +334,6 @@ export const HOW_IT_WORKS: Record<Lang, HowItWorks> = {
       missing: [
         'The first visit after a long quiet period still waits about 2 seconds.',
         'There are few articles, and most are short.',
-        'The editor has no draft preview, revision history or autosave yet.',
         'Speed from Indonesia has not been measured.',
       ],
       nextTitle: 'Next',

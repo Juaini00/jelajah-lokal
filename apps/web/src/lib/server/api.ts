@@ -1,5 +1,5 @@
 import type { components } from '../../../../../contracts/api';
-import type { ArticleList, Categories, PublicArticleDetail, SitemapEntries, Tags } from './contracts';
+import type { ArticleList, Categories, DraftPreview, PublicArticleDetail, SitemapEntries, Tags } from './contracts';
 
 export class ContentError extends Error {
   readonly status: number;
@@ -104,12 +104,18 @@ function searchHit(value: unknown): boolean {
   return record(value) && slug(value.slug) && string(value.title) && record(value.category) && string(value.category.name) && string(value.snippet)
     && (value.section === null || (record(value.section) && string(value.section.heading) && string(value.section.anchor) && /^[a-z0-9-]{1,80}$/.test(value.section.anchor)));
 }
+const name = (value: unknown): boolean => record(value) && string(value.name) && slug(value.slug);
+function articleText(data: RecordValue): boolean {
+  return Array.isArray(data.body) && string(data.metaDescription) && Array.isArray(data.tags) && data.tags.every(string) && Array.isArray(data.sourceLinks) && data.sourceLinks.every(item => record(item) && string(item.label) && string(item.url) && (item.accessedAt === null || date(item.accessedAt))) && (data.informationCheckedAt === null || date(data.informationCheckedAt)) && ['coverCaption', 'imageCredit', 'imageSourceUrl', 'regionLabel'].every(key => string(data[key])) && date(data.updatedAt);
+}
 export interface ContentApi {
   articles(query?: { page?: number; pageSize?: number; category?: string; tag?: string; featured?: boolean }): Promise<ArticleList>;
   categories(): Promise<Categories>;
   tags(): Promise<Tags>;
   article(slug: string): Promise<{ data: PublicArticleDetail }>;
   sitemapEntries(): Promise<SitemapEntries>;
+  /** `token` comes from a signed preview link; the API decides whether it still opens anything. */
+  preview(token: string): Promise<{ data: DraftPreview }>;
   /** `visitor` is a hash from visitorKey(), never an address. */
   search(query: string, visitor?: string): Promise<components['schemas']['PublicSearch']>;
 }
@@ -135,11 +141,18 @@ export function contentApi(budgetMs = PAGE_BUDGET_MS): ContentApi {
       return request(`/api/public/articles/${encodeURIComponent(articleSlug)}`, value => {
         if (!record(value) || !record(value.data) || !card(value.data)) return false;
         const data = value.data;
-        return Array.isArray(data.body) && string(data.metaDescription) && Array.isArray(data.tags) && data.tags.every(string) && (data.linkedTags === undefined || (Array.isArray(data.linkedTags) && data.linkedTags.every(item => record(item) && string(item.name) && slug(item.slug)))) && Array.isArray(data.sourceLinks) && data.sourceLinks.every(item => record(item) && string(item.label) && string(item.url) && (item.accessedAt === null || date(item.accessedAt))) && (data.informationCheckedAt === null || date(data.informationCheckedAt)) && ['coverCaption', 'imageCredit', 'imageSourceUrl', 'regionLabel'].every(key => string(data[key])) && date(data.updatedAt);
+        return articleText(data) && (data.linkedTags === undefined || (Array.isArray(data.linkedTags) && data.linkedTags.every(name)));
       }, deadline);
     },
     sitemapEntries() {
       return request('/api/public/sitemap-entries', value => record(value) && Array.isArray(value.data) && value.data.every(item => record(item) && slug(item.slug) && date(item.updatedAt)), deadline);
+    },
+    preview(token) {
+      return request('/api/public/preview', value => {
+        if (!record(value) || !record(value.data)) return false;
+        const data = value.data;
+        return articleText(data) && string(data.title) && string(data.excerpt) && (data.category === null || name(data.category)) && (data.author === null || name(data.author)) && (data.cover === null || cover(data.cover)) && (data.publishedAt === null || date(data.publishedAt)) && integer(data.readingTimeMinutes) && integer(data.revision) && date(data.expiresAt);
+      }, deadline, { 'X-Preview-Token': token });
     },
     search(query, visitor) {
       return request(`/api/public/search?${new URLSearchParams({ q: query })}`, value => record(value) && Array.isArray(value.data) && value.data.every(searchHit) && record(value.meta) && string(value.meta.query) && (value.meta.mode === 'hybrid' || value.meta.mode === 'text'), deadline, visitor ? { 'X-Visitor-Key': visitor } : {});

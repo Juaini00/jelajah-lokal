@@ -109,7 +109,7 @@ If a migration is not safely reversible (e.g. a destructive column drop), the co
 Not rehearsed yet; both paths rebuild from a known commit.
 
 - **Reader site (Vercel):** choose Instant Rollback on the production deployment ([Vercel docs](https://vercel.com/docs/instant-rollback)); the Hobby plan offers only the previous one, and later pushes stay offline until you promote a deployment again. Or revert the commit on `main`, which redeploys.
-- **API and editor (FastAPI Cloud):** check out the last good commit, build the admin, and deploy again as in "Redeploy" in `docs/deployment.md`. Leave the database at the newer migration unless that migration says otherwise; 0002 and 0003 are compatible with the previous release.
+- **API and editor (FastAPI Cloud):** check out the last good commit, build the admin, and deploy again as in "Redeploy" in `docs/deployment.md`. Leave the database at the newer migration unless that migration says otherwise; 0002, 0003 and 0004 are compatible with the previous release. A release from before 0004 refuses to start when MCP is on and `MCP_API_KEY` is empty, and it knows no agent keys, so set the shared key again first.
 
 ## Logging
 
@@ -144,6 +144,20 @@ It removes expired sessions, expired AI cache entries, finished login windows, a
 
 Nothing schedules it today. It has only been run against local PostgreSQL.
 
+## Move from the shared MCP key to agent keys
+
+Each agent gets its own key, so the activity log shows which agent changed a draft and one key can be withdrawn alone. Both kinds work side by side, so no agent has to stop.
+
+1. Run migration 0004 and deploy the API. Leave `MCP_API_KEY` as it is; agents that use it keep working.
+2. In the editor, open "Kunci agen" as an admin and create a key for each agent. The key is shown once. Only its hash is stored.
+3. Put the key in that agent's own secret store, in place of the shared one. The header stays `X-MCP-API-Key`.
+4. Let the agent call one tool, for example `read_usage`. Its row on "Kunci agen" must then show a time under "Terakhir dipakai".
+5. When every agent has moved, clear `MCP_API_KEY` and redeploy. The old key then answers 401.
+
+Suggestions an agent asked for with the shared key belong to that old identity. The agent cannot apply them with its new key and has to ask for new ones.
+
+To go back, set `MCP_API_KEY` again and redeploy. A key expires after at most 365 days: create a new one, switch the agent, then revoke the old one.
+
 ## Kill-switches
 
 | Switch | Effect | How |
@@ -152,8 +166,9 @@ Nothing schedules it today. It has only been run against local PostgreSQL.
 | `SEARCH_SEMANTIC_ENABLED=false` | Search uses words only; no query or article text goes to Gemini | Set in the provider secret store and restart the API process |
 | `MCP_PUBLIC_ENABLED=false` | Removes the reader MCP at `/mcp-public` | Same |
 | `MCP_ENABLED=false` | Disables the `/mcp` Streamable HTTP endpoint entirely | Set in `.env` (or provider secret store) and restart the API process |
-| Rotate `MCP_API_KEY` | Immediately revokes all existing MCP client access (one shared key = one shared principal) | Generate a new value, update the secret store, restart the API process, redistribute the new key only to authorized holders |
-| Rotate `ADMIN_SESSION_SECRET` | Forgets known login devices and resets the login limits. It does **not** end sessions: those are random tokens stored in `admin_sessions` | Generate a new value, update the secret store, restart the API process |
+| Revoke an agent key | That agent is refused from its next request; others keep working | Editor, "Kunci agen", "Cabut" (admin only) |
+| Empty `MCP_API_KEY` | Ends access with the older shared key; agent keys keep working | Clear it in the secret store and restart the API process |
+| Rotate `ADMIN_SESSION_SECRET` | Forgets known login devices and resets the login limits. It also ends all open preview links. It does **not** end sessions: those are random tokens stored in `admin_sessions` | Generate a new value, update the secret store, restart the API process |
 | End all sessions | Every admin and editor must log in again | `DELETE FROM admin_sessions` on the application database |
 | Clear the login limit | Lets a blocked username or address try again at once | `DELETE FROM login_throttles` on the application database |
 | Revoke a single session | Logs out one principal without affecting others | `POST /api/admin/logout` as that principal, or an operator-run database update against that session row if the account is compromised and the holder cannot log out themselves |

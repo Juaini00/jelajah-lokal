@@ -97,6 +97,8 @@ export const guidance: Record<string, string> = {
   RELATION_REFERENCED: 'Data ini masih dipakai oleh artikel, jadi tidak dapat dihapus.',
   MEDIA_INVALID: 'Berkas harus JPEG, PNG, atau WebP yang valid, maksimal 5 MB.',
   MEDIA_PROVIDER_ERROR: 'Penyimpanan gambar sedang bermasalah. Coba lagi beberapa saat lagi.',
+  VERSION_NOT_FOUND: 'Versi ini tidak ada di riwayat. Muat ulang halaman.',
+  PREVIEW_NOT_CONFIGURED: 'Pratinjau belum tersedia. Pengelola perlu mengatur alamat situs (SITE_URL) di server API.',
   AI_BUSY: 'Ada proses AI lain yang sedang berjalan. Tunggu sebentar lalu coba lagi.',
   IDEMPOTENCY_CONFLICT: 'Permintaan ini sudah dipakai dengan data berbeda. Mulai permintaan baru.',
   AI_REQUEST_EXPIRED: 'Hasil permintaan sebelumnya tidak diketahui. Mulai permintaan baru.',
